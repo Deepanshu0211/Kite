@@ -1,10 +1,12 @@
 # Kite
 
-A native Rust launcher for Windows 11. Kite is a lightweight **replacement for Raycast, Flow Launcher, PowerToys Run and Command Palette** for opening apps, running commands, navigating folders and doing quick calculations.
+A native Rust launcher for Windows 11. Kite is a lightweight **replacement for Raycast, Flow Launcher, PowerToys Run and Command Palette** for opening apps, finding files, reusing copied text, running commands and doing quick calculations.
 
 **[Download Kite.exe for Windows x64](https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe)** · [Release notes](https://github.com/Deepanshu0211/Kite/releases/latest) · [Benchmarks](benchmarks/README.md) · [Feature gaps](ROADMAP.md)
 
-![Kite showing seven suggestions, with File Explorer selected and keyboard actions in the footer](docs/kite.png)
+![Kite showing indexed files and their parent folders using sample data](docs/files.png)
+
+**New in 0.3.0** · Press **Ctrl+F** inside Kite for indexed file search or **Ctrl+H** for opt-in, in-memory clipboard history. [How to use both features](docs/files-and-clipboard.md)
 
 ## Try it
 
@@ -16,16 +18,18 @@ Tap **Windows** by itself to toggle Kite. Hold Windows and press another key for
 
 ## How fast is it?
 
-One release run on an Intel Core i5-13420H under Windows 11. The executable weighed **796 KiB** and the hidden process used **8.21 MiB of private memory** five seconds after launch.
+One release run on an Intel Core i5-13420H under Windows 11. The executable was **896.5 KiB**. The hidden process used **5.04 MiB of private memory** five seconds after launch, before opening file search or enabling history.
 
 | Operation | Median | p95 | Samples |
 | --- | ---: | ---: | ---: |
-| Rank 230 local entries | 22.1 µs | 25.3 µs | 10,000 |
-| Rank 10,000 entries in an expanded catalog | 0.836 ms | 1.268 ms | 2,000 |
-| Update the search field and draw results | 3.36 ms | 5.89 ms | 120 |
-| Reopen the window from a hotkey message | 19.30 ms | 26.30 ms | 25 |
+| Rank 234 local entries | 23.5 µs | 27.1 µs | 10,000 |
+| Rank 10,000 entries in an expanded catalog | 0.929 ms | 5.366 ms | 2,000 |
+| Query Windows Search and filter file results | 16.81 ms | 56.53 ms | 25 |
+| Filter 50 synthetic clipboard entries | 68.5 µs | 98.6 µs | 2,000 |
+| Update the search field and draw immediate results | 2.25 ms | 3.64 ms | 120 |
+| Reopen the window from a hotkey message | 22.05 ms | 27.97 ms | 25 |
 
-The last two measurements end when Windows flushes the drawing commands. Physical keyboard latency and monitor refresh are outside the measurement. These figures describe Kite alone. [See the raw samples, memory definitions, first frame, indexing and reproduction steps.](benchmarks/README.md)
+Indexed lookup excludes the 40 ms pause after typing in Files and 90 ms pause in All. The last two measurements end when Windows flushes the drawing commands. Physical keyboard latency and monitor refresh are outside the measurement. These figures describe Kite alone. [See the raw samples, memory definitions, first frame, indexing and reproduction steps.](benchmarks/README.md)
 
 ## What you can do
 
@@ -33,6 +37,8 @@ The last two measurements end when Windows flushes the drawing commands. Physica
 | --- | --- |
 | Launch desktop and packaged apps | Search by initials or partial name. Pinned and frequently used items rank higher. |
 | Find a command | Type `Bluetooth`, `sound`, `screenshot` or `Windows Update`. |
+| Find a file | Press Ctrl+F, type at least two characters, and press Enter to open a result. Ctrl+O opens the parent folder. |
+| Reuse text | Press Ctrl+H and enable Save copied text. Copy in another app, return to history, search and press Enter to copy the entry. |
 | Browse a directory | Type `~\` or `C:\Windows\`. Type to filter the current directory, then press Tab to descend or Enter to open. |
 | Calculate | Use parentheses, powers, percentages, `pi`, `sqrt`, `abs`, `round`, `ln`, `sin` and `cos`. |
 | Open the web | Enter an HTTP(S) URL or choose the Google search result. Ctrl+Enter opens the web action directly. |
@@ -45,7 +51,10 @@ The last two measurements end when Windows flushes the drawing commands. Physica
 | Windows alone | Show or hide Kite |
 | ↑ / ↓ · Page Up / Page Down | Move through results |
 | Enter | Open, run or copy the selected answer |
-| Tab | Cycle All, Apps and Tools, or enter the selected folder |
+| Tab | Cycle All, Apps, Tools and Files, or enter the selected folder |
+| Ctrl+F · Ctrl+O | Find indexed files · Open the selected file’s folder |
+| Ctrl+H · Ctrl+Shift+H | Clipboard history · Clipboard settings |
+| Delete in history | Remove the selected entry |
 | Ctrl+K | Show actions for the selected result |
 | Ctrl+P | Pin or unpin a catalog result |
 | Ctrl+Shift+C | Copy a name, path or URL |
@@ -61,10 +70,10 @@ Kite covers the app launcher and quick-command part of these tools. If you regul
 
 | If you use | What Kite can replace today | What Kite still lacks |
 | --- | --- | --- |
-| [Raycast for Windows](https://www.raycast.com/windows) | App search, commands, calculator, pins | Clipboard history, snippets, custom quicklinks and AI |
-| [Flow Launcher](https://www.flowlauncher.com/) | Fuzzy app lookup, web actions, navigation by path | Global file search, themes and a plugin ecosystem |
-| [PowerToys Run](https://learn.microsoft.com/en-us/windows/powertoys/run/) | App launching, calculations and common settings | System-wide file search and configurable plugins |
-| [PowerToys Command Palette](https://learn.microsoft.com/en-us/windows/powertoys/command-palette/overview) | Keyboard actions and pinned commands | Clipboard history, extension gallery and a dock |
+| [Raycast for Windows](https://www.raycast.com/windows) | Apps, files, calculator, text clipboard history | Snippets, custom quicklinks and AI |
+| [Flow Launcher](https://www.flowlauncher.com/) | App lookup, indexed file search, web actions | Themes and a plugin ecosystem |
+| [PowerToys Run](https://learn.microsoft.com/en-us/windows/powertoys/run/) | App and file search, calculations and common settings | Configurable plugins |
+| [PowerToys Command Palette](https://learn.microsoft.com/en-us/windows/powertoys/command-palette/overview) | Keyboard actions, text history and pinned commands | Extension gallery and a dock |
 
 Kite is independent of these projects. The [roadmap](ROADMAP.md) separates missing features from what ships today.
 
@@ -72,7 +81,8 @@ Kite is independent of these projects. The [roadmap](ROADMAP.md) separates missi
 
 * **Start at sign-in.** Place a shortcut to the executable in your per-user `shell:startup` folder. Append ` --hidden` to the shortcut target to start in the tray. The portable EXE does not add itself to startup.
 * **Windows-key mode.** A dedicated keyboard callback tracks whether Windows is held and whether another key joined the press. A solo release uses a neutral key event to keep Start closed. Other keyboard combinations pass through. The callback keeps no text or key history. Choosing a different hotkey or quitting removes the callback. Elevated windows and other remappers can affect this behavior. [Implementation and tests](docs/shortcuts.md)
-* **Local data.** `%LOCALAPPDATA%\Kite\applications.tsv` contains the app cache. `preferences.tsv` stores the hotkey, pins, launch counts and last-use times for catalog apps and folders. Folder browsing reads up to 20,000 entries in the current directory.
+* **Clipboard.** Off by default. With consent, Kite keeps up to 50 text entries in memory for one hour by default. Copying sensitive text may save it unless the source app is excluded. Ctrl+Shift+H changes retention, opens exclusions or clears the list. [Privacy and limits](docs/files-and-clipboard.md)
+* **Local data.** `%LOCALAPPDATA%\Kite\applications.tsv` contains the app cache. `preferences.tsv` stores the hotkey, clipboard preferences, pins, launch counts and last-use times for catalog apps and folders. The optional `exclusions.txt` contains folder and app rules. Folder browsing reads up to 20,000 entries in the current directory.
 * **Network.** Local search and calculations work offline. Choosing Google search sends the query to Google via your browser. If no local matches exist, Google can be the first result. Check the highlighted action before pressing Enter.
 * **Remove.** Quit from the tray, delete the executable and any shortcuts you created, then optionally delete `%LOCALAPPDATA%\Kite` to clear local state.
 

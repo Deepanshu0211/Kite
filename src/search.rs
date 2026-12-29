@@ -11,6 +11,7 @@ pub enum Kind {
     Answer,
     Url,
     Web,
+    Clip,
 }
 
 impl Kind {
@@ -23,6 +24,7 @@ impl Kind {
             Self::Answer => "Calculator",
             Self::Url => "Website",
             Self::Web => "Web Search",
+            Self::Clip => "Clipboard",
         }
     }
 }
@@ -33,6 +35,8 @@ pub enum Scope {
     All,
     Apps,
     Tools,
+    Files,
+    Clips,
 }
 impl Scope {
     pub fn label(self) -> &'static str {
@@ -40,13 +44,16 @@ impl Scope {
             Self::All => "All",
             Self::Apps => "Apps",
             Self::Tools => "Tools",
+            Self::Files => "Files",
+            Self::Clips => "Clips",
         }
     }
     pub fn next(self) -> Self {
         match self {
             Self::All => Self::Apps,
             Self::Apps => Self::Tools,
-            Self::Tools => Self::All,
+            Self::Tools => Self::Files,
+            Self::Files | Self::Clips => Self::All,
         }
     }
 }
@@ -110,6 +117,7 @@ impl Item {
     pub fn verb(&self) -> &'static str {
         match self.kind {
             Kind::Answer => "Copy Answer",
+            Kind::Clip => "Copy",
             Kind::Web => "Search Web",
             Kind::Command => "Run Command",
             Kind::Folder => "Open Folder",
@@ -221,6 +229,22 @@ pub fn catalog(apps: &Apps, history: &History) -> Vec<Item> {
         all.push(Item::new(name, target, Kind::Folder, alias));
     }
     for (name, target, alias) in [
+        (
+            "Search Files",
+            ":find",
+            "files documents global find indexed",
+        ),
+        ("Clipboard History", ":clips", "paste clips copied"),
+        (
+            "Clipboard Settings",
+            ":privacy",
+            "privacy retention clipboard",
+        ),
+        (
+            "Edit Exclusions",
+            ":filters",
+            "exclude folders apps clipboard",
+        ),
         ("Browse Files", ":browse", "home files folders"),
         ("Bluetooth Settings", "ms-settings:bluetooth", "devices"),
         (

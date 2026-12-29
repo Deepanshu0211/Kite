@@ -125,6 +125,11 @@ fn ui_latency() {
             drain();
         }
         report("reopen", "WM_HOTKEY to GDI flush", show);
+        with_app(|app| {
+            app.check_modes();
+            true
+        });
+        drain();
         UI.with(|state| state.replace(None));
         DestroyWindow(hwnd);
     }

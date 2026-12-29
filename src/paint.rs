@@ -116,7 +116,7 @@ impl Canvas {
                     };
                     DrawTextW(
                         dc,
-                        w!("Search apps and commands…"),
+                        crate::HINT_TEXT.get(),
                         -1,
                         &mut rect,
                         DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS,
@@ -232,7 +232,15 @@ impl Frame<'_> {
                 s.as_ptr(),
                 -1,
                 &mut rect,
-                align | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS,
+                align
+                    | DT_SINGLELINE
+                    | DT_VCENTER
+                    | DT_NOPREFIX
+                    | if align & DT_PATH_ELLIPSIS == 0 {
+                        DT_END_ELLIPSIS
+                    } else {
+                        0
+                    },
             );
         }
     }
@@ -285,6 +293,10 @@ impl Frame<'_> {
                     self.fill(10, y, WIDTH - 20, ROW - 1, 8, SELECTED);
                 }
                 let mark = match action {
+                    state::Action::Privacy => "\u{e713}",
+                    state::Action::Clear | state::Action::Remove => "\u{e74d}",
+                    state::Action::Exclude => "\u{e711}",
+                    state::Action::Parent => "\u{e8b7}",
                     state::Action::Open => "\u{e8a7}",
                     state::Action::Copy => "\u{e8c8}",
                     state::Action::Web => "\u{e774}",
@@ -336,7 +348,11 @@ impl Frame<'_> {
             RIGHT,
         );
         self.key("Tab", WIDTH - 52, 21, 32);
-        let heading = if a.folder.is_some() {
+        let heading = if a.is_clips() {
+            "Clipboard history"
+        } else if a.is_files() && a.folder.is_none() {
+            "Indexed files and folders"
+        } else if a.folder.is_some() {
             "Files and folders"
         } else if !a.query.trim().is_empty() {
             "Results"
@@ -358,19 +374,86 @@ impl Frame<'_> {
                 RIGHT,
             );
         }
+        if a.is_clips() {
+            self.label(
+                "Settings   Ctrl + Shift + H",
+                WIDTH - 235,
+                61,
+                210,
+                35,
+                f.small,
+                HINT,
+                RIGHT,
+            );
+        } else if a.folder.is_none() && a.lookup.pending && !a.rows.is_empty() {
+            self.label(
+                "Searching files…",
+                WIDTH - 205,
+                61,
+                180,
+                35,
+                f.small,
+                HINT,
+                RIGHT,
+            );
+        } else if a.has_file() {
+            self.label(
+                "Open folder   Ctrl + O",
+                WIDTH - 220,
+                61,
+                195,
+                35,
+                f.small,
+                HINT,
+                RIGHT,
+            );
+        }
         if a.rows.is_empty() {
-            self.label("\u{e721}", 0, 200, WIDTH, 34, f.glyph, HINT, CENTER);
-            let msg = if a.folder.is_some() && !a.file_status.is_empty() {
-                &a.file_status
+            let (icon, msg, tip) = if a.is_clips() && a.clips.is_empty() {
+                (
+                    "\u{e77f}",
+                    "No copied text yet",
+                    "New text you copy will appear here for this session",
+                )
+            } else if a.is_clips() {
+                (
+                    "\u{e721}",
+                    "No matching clips",
+                    "Try another word or clear your search",
+                )
+            } else if a.lookup.pending {
+                (
+                    "\u{e721}",
+                    "Searching files…",
+                    "Using the Windows Search index",
+                )
+            } else if a.is_files() && a.folder.is_none() && a.query.trim().chars().count() < 2 {
+                (
+                    "\u{e8b7}",
+                    "Find a file anywhere in the index",
+                    "Type at least two characters, or enter a folder path",
+                )
+            } else if !a.file_status.is_empty() {
+                (
+                    "\u{e8b7}",
+                    a.file_status.as_str(),
+                    r"Type ~\ to browse your home folder",
+                )
+            } else if a.is_files() || a.folder.is_some() {
+                (
+                    "\u{e721}",
+                    "No matching files",
+                    "Try a shorter name or enter a folder path",
+                )
             } else {
-                "No results found"
+                (
+                    "\u{e721}",
+                    "No results found",
+                    "Try a different search or press Tab to change filters",
+                )
             };
+            self.label(icon, 0, 200, WIDTH, 34, f.glyph, HINT, CENTER);
             self.label(msg, 16, 236, WIDTH - 32, 30, f.bold, SUB, CENTER);
-            let tip = if a.folder.is_some() {
-                "Try a different folder or file name"
-            } else {
-                "Try a different search or press Tab to change filters"
-            };
             self.label(tip, 16, 266, WIDTH - 32, 26, f.meta, HINT, CENTER);
         }
         for (i, item) in a.rows.iter().enumerate().skip(a.start).take(ROWS) {
@@ -380,6 +463,7 @@ impl Frame<'_> {
                 self.logo(icon.raw(), 23, y + 10, 24);
             } else {
                 let (mark, color) = match item.kind {
+                    Kind::Clip => ("\u{e77f}", 0xb7bbc3),
                     Kind::App => ("\u{e71d}", 0xb4b4b4),
                     Kind::Folder => ("\u{e8b7}", 0xffc75c),
                     Kind::File => ("\u{e8a5}", 0xb1becd),
@@ -387,6 +471,8 @@ impl Frame<'_> {
                         ":hotkey" | ":help" => ("\u{e765}", 0xf2ac82),
                         ":refresh" => ("\u{e72c}", 0x68ceab),
                         ":quit" => ("\u{e7e8}", 0xff8977),
+                        ":clips" | ":privacy" => ("\u{e77f}", 0xb7bbc3),
+                        ":find" => ("\u{e721}", 0xb7bbc3),
                         ":browse" => ("\u{e838}", 0xfec75f),
                         "ms-screenclip:" => ("\u{e8c8}", 0xf4a1ad),
                         _ => ("\u{e713}", 0xc4c4c8),
@@ -395,6 +481,39 @@ impl Frame<'_> {
                     Kind::Web | Kind::Url => ("\u{e774}", 0xb4b4b4),
                 };
                 self.label(mark, 21, y, 30, ROW, f.glyph, rgb(color), CENTER);
+            }
+            if matches!(item.kind, Kind::File | Kind::Folder)
+                && std::path::Path::new(&item.target).is_absolute()
+            {
+                self.label(&item.name, 62, y + 1, WIDTH - 110, 22, f.normal, TEXT, LEFT);
+                let parent = std::path::Path::new(&item.target)
+                    .parent()
+                    .and_then(|p| p.to_str())
+                    .unwrap_or("");
+                self.label(
+                    parent,
+                    62,
+                    y + 22,
+                    WIDTH - 100,
+                    18,
+                    f.key,
+                    if i == a.selected { SUB } else { HINT },
+                    LEFT | DT_PATH_ELLIPSIS,
+                );
+                continue;
+            }
+            if item.kind == Kind::Clip {
+                self.label(
+                    &item.name,
+                    62,
+                    y - 1,
+                    WIDTH - 100,
+                    ROW,
+                    f.normal,
+                    TEXT,
+                    LEFT,
+                );
+                continue;
             }
             self.label(
                 &item.name,
@@ -493,8 +612,11 @@ impl Frame<'_> {
         let f = self.f;
         self.label("\u{e72b}", 17, 0, 31, 66, f.glyph, SUB, CENTER);
         let keys = a.view == View::Hotkeys;
+        let privacy = a.view == View::Privacy;
         self.label(
-            if keys {
+            if privacy {
+                "Clipboard Settings"
+            } else if keys {
                 "Change Hotkey"
             } else {
                 "Keyboard Shortcuts"
@@ -509,7 +631,9 @@ impl Frame<'_> {
         );
         self.key("Esc", WIDTH - 53, 22, 33);
         self.label(
-            if keys {
+            if privacy {
+                "Text only  ·  Up to 50 entries  ·  Cleared when Kite quits"
+            } else if keys {
                 "Choose a shortcut to show or hide Kite"
             } else {
                 "Using Kite"
@@ -522,7 +646,49 @@ impl Frame<'_> {
             HINT,
             LEFT,
         );
-        if keys {
+        if privacy {
+            for (i, (key, value)) in a.privacy_rows().iter().enumerate() {
+                let y = TOP + ROW * i as i32;
+                self.highlight(a, i, y);
+                self.label(key, 26, y, 355, ROW, f.normal, TEXT, LEFT);
+                self.label(
+                    value,
+                    WIDTH - 228,
+                    y,
+                    202,
+                    ROW,
+                    f.meta,
+                    if *value == "On" {
+                        rgb(0x85e1bb)
+                    } else if *value == "Enter to confirm" {
+                        ACCENT
+                    } else {
+                        SUB
+                    },
+                    RIGHT,
+                );
+            }
+            self.label(
+                "History is kept in memory. Copied text may include sensitive information.",
+                26,
+                333,
+                WIDTH - 52,
+                24,
+                f.meta,
+                SUB,
+                LEFT,
+            );
+            self.label(
+                "Turning history off clears all entries. Excluded apps are skipped.",
+                26,
+                359,
+                WIDTH - 52,
+                24,
+                f.meta,
+                HINT,
+                LEFT,
+            );
+        } else if keys {
             for (i, (key, _, _)) in KEYS.iter().enumerate() {
                 let y = TOP + ROW * i as i32;
                 self.highlight(a, i, y);
@@ -544,15 +710,12 @@ impl Frame<'_> {
         } else {
             for (i, (title, key)) in [
                 ("Show or hide Kite", a.key_label()),
-                (
-                    "Move through results and open a selection",
-                    "↑   ↓     Enter",
-                ),
-                ("Cycle filters or browse the selected folder", "Tab"),
-                ("Browse your home folder", r"~\"),
+                ("Search indexed files", "Ctrl + F"),
+                ("Clipboard history", "Ctrl + H"),
+                ("Clipboard settings", "Ctrl + Shift + H"),
+                ("Filters or browse a folder", "Tab"),
                 ("Pin or unpin the selected result", "Ctrl + P"),
-                ("Show actions", "Ctrl + K"),
-                ("Change the global hotkey", "Ctrl + ,"),
+                ("Actions  /  Change hotkey", "Ctrl + K  /  Ctrl + ,"),
             ]
             .iter()
             .enumerate()

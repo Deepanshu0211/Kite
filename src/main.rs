@@ -12,6 +12,7 @@ mod winkey;
 
 use state::{App, BLUR, CHANGE, OPEN};
 use std::{
+    cell::Cell,
     cell::RefCell,
     ptr::{null, null_mut},
 };
@@ -30,7 +31,7 @@ use windows_sys::{
     core::w,
 };
 const CLASS: *const u16 = w!("Kite.NativePalette.1");
-thread_local! {static UI:RefCell<Option<App>>=const {RefCell::new(None)};}
+thread_local! {static HINT_TEXT:Cell<*const u16>=const{Cell::new(w!("Search apps, files and commands…"))};static UI:RefCell<Option<App>>=const {RefCell::new(None)};}
 
 fn with_app(f: impl FnOnce(&mut App) -> bool) -> bool {
     UI.with(|state| {
@@ -101,7 +102,7 @@ unsafe extern "system" fn edit_proc(
             r.left += 3;
             DrawTextW(
                 dc,
-                w!("Search apps and commands…"),
+                HINT_TEXT.get(),
                 -1,
                 &mut r,
                 DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS,

@@ -1,8 +1,33 @@
-# Kite 0.2.0 benchmarks
+# Kite benchmarks
 
-This snapshot measures one Windows x64 release build of Kite. No competing launcher was timed. Each CSV contains a one-based sample number and elapsed nanoseconds in collection order. It contains no application names or user queries.
+The snapshots below measure Kite release builds on Windows x64. No competing launcher was timed. Each CSV contains a one-based sample number and elapsed nanoseconds in collection order. It contains no application names or user queries.
 
-## Results
+## 0.3.0 results
+
+| Measurement | Samples | Median | p95 | p99 | Raw data |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Rank 234 local entries | 10,000 | 23.5 µs | 27.1 µs | 92.9 µs | [local.csv](v0.3.0/local.csv) |
+| Rank 10,000 entries | 2,000 | 929.3 µs | 5,366.1 µs | 9,824.0 µs | [expanded.csv](v0.3.0/expanded.csv) |
+| Filter 50 clipboard entries | 2,000 | 68.5 µs | 98.6 µs | 692.3 µs | [history.csv](v0.3.0/history.csv) |
+| Windows Search lookup | 25 | 16.813 ms | 56.526 ms | 58.802 ms | [indexed.csv](v0.3.0/indexed.csv) |
+| Edit to immediate drawing | 120 | 2.254 ms | 3.645 ms | 5.390 ms | [typing.csv](v0.3.0/typing.csv) |
+| Hotkey message to drawing | 25 | 22.052 ms | 27.966 ms | 28.224 ms | [reopen.csv](v0.3.0/reopen.csv) |
+
+| Single observation | Value | Measurement |
+| --- | ---: | --- |
+| First paint with populated cache | 57.164 ms | [Window creation to GDI flush](v0.3.0/first_frame.csv) |
+| App discovery and catalog construction | 1,240.052 ms | [209 apps plus 25 entries](v0.3.0/discovery.csv) |
+| Release executable | 918,016 bytes · 896.5 KiB | Windows x64 |
+| Hidden private bytes | 5,287,936 bytes · 5.04 MiB | Five seconds after launch, before opening search or enabling history |
+| Hidden working set | 26,574,848 bytes · 25.34 MiB | Same process and instant |
+
+The window reopened 2.75 ms later at the median than in the 0.2.0 sample. The median time from edit to drawing fell by 1.11 ms. The 10,000-entry ranking run had slower tail latencies. These are single runs on a shared desktop, so the differences cannot be attributed solely to the new features.
+
+- **File lookup** queries an already-open local Windows Search connection, checks exclusions, and sorts results. The fixed inputs are readme, report, kite, notes and project, repeated five times. The timer excludes opening the connection, drawing and the 40 ms Files or 90 ms All delay. It depends on the machine’s indexed locations. The initial substring-only development pass measured 111.4 ms median. Version 0.3.0 tries indexed word prefixes first.
+- **Clipboard filtering** uses 50 generated strings of about 240 characters each, five fixed queries and 100 warm-up searches. It includes preparing previews and excludes capture and painting. No real clipboard data is collected during testing.
+- **Editing** measures immediate results. The asynchronous file lookup runs separately. The shared UI benchmark and percentile conventions are described below.
+
+## 0.2.0 reference
 
 | Measurement | Samples | Median | p95 | p99 | Raw data |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -31,14 +56,15 @@ These are the earlier release-mode observations on the same PC. They predate the
 | Compact seven-row palette | 102.16 ms | 3.08 / 5.53 ms | 8.65 / 10.47 ms |
 | 0.2.0 release | 64.45 ms | 3.36 / 5.89 ms | 19.30 / 26.30 ms |
 
-The first ranking benchmark recorded 22.8 µs median and 27.1 µs p95 locally, then 935.3 µs median and 3,636 µs p95 on the expanded catalog. That run spent 1,086.7 ms on discovery and index construction. Use the 0.2.0 snapshot above for the downloadable build.
+The first ranking benchmark recorded 22.8 µs median and 27.1 µs p95 locally, then 935.3 µs median and 3,636 µs p95 on the expanded catalog. That run spent 1,086.7 ms on discovery and index construction. The release tables above contain the corresponding raw samples.
 
 ## Environment
 
 - Windows 11 Home, build 10.0.26300, x64, 100% display scaling
 - Intel Core i5-13420H
 - Rust 1.98.1, x86_64-pc-windows-msvc, Cargo release profile with thin LTO and one code generation unit
-- Release EXE SHA-256 `6703ef4ce08d224be4e2275643859711a088b9e822ae9326f251f712400bfdb0`
+- 0.3.0 EXE SHA-256 `99eb95dcb1044d76bdf5ad9ee94d9a56d30247d2bbf1230440be703f7924bb30`
+- 0.2.0 EXE SHA-256 `6703ef4ce08d224be4e2275643859711a088b9e822ae9326f251f712400bfdb0`
 
 ## What each timer includes
 

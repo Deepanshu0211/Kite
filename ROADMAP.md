@@ -1,25 +1,30 @@
 # Feature gaps and roadmap
 
-Kite 0.2.0 covers local app search, a focused set of Windows commands, pins, path browsing, calculations and a web action. These are proposed priorities. Each row describes a gap and a way to tell when it is closed.
+## Delivered in 0.3.0
+
+- [x] **Global file search** using the Windows Search index, with folder exclusions, stale-result cancellation and an open-parent action.
+- [x] **Clipboard history** for text, with explicit opt-in, in-memory retention, excluded apps, single-entry removal and clear-all controls.
+
+[Usage, screenshots and limits](docs/files-and-clipboard.md) · [Benchmark results](benchmarks/README.md)
 
 ## First priorities
 
 | Area | Missing today | What a complete version should do |
 | --- | --- | --- |
-| Global file search | Browsing starts from a path and reads one directory. | Search indexed locations by name, exclude folders and cancel stale searches while typing. |
 | Keyboard configuration | Six shortcut presets and a few built-in aliases. | Record a custom chord, detect conflicts and assign aliases or hotkeys to individual actions. |
 | Accessibility | Search uses a native edit control. Result rows are custom drawn. | Expose names, roles, selected rows and actions to UI Automation and test high contrast and keyboard-only operation. |
 | Installation and updates | Portable unsigned EXE. Startup is configured manually. | Offer signed builds, opt-in updates, an uninstall path and a start-at-login switch. |
-| Regression coverage | Local tests and one Windows 11 x64 benchmark run. | Add Windows CI, repeatable performance checks and a wider physical-keyboard matrix across layouts, displays and remappers. |
+| Regression coverage | Local tests and Windows 11 x64 measurements. | Add Windows CI, repeatable performance checks and a wider physical-keyboard matrix across layouts, displays and remappers. |
 
 ## Next workflows
 
-- [ ] **Clipboard history** with explicit opt-in, exclusions, retention settings and a clear-all control.
+- [ ] **File search refinements** including a folder exclusion picker and more control over ranking.
+- [ ] **Clipboard refinements** including an app exclusion picker, entry pinning and optional image support.
 - [ ] **Snippets** with keyword expansion, placeholders and local import/export.
 - [ ] **Quicklinks and web providers** with named URL templates, a configurable provider and a switch to disable web fallback.
 - [ ] **Window switching and management** with title search, focus, snapping and monitor controls.
 - [ ] **Richer calculations** including units, dates, time zones and better error messages.
-- [ ] **Per-result actions** including reveal in Explorer, copy a resolved path and open with a chosen app.
+- [ ] **Per-result actions** including select the file in Explorer, copy resolved application paths and open with a chosen app.
 
 ## Longer-term decisions
 

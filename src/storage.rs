@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-fn file(name: &str) -> PathBuf {
+pub(crate) fn file(name: &str) -> PathBuf {
     let root = env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(env::temp_dir);
@@ -49,6 +49,8 @@ pub fn save_apps(apps: &Apps) {
 #[derive(Default)]
 pub struct Prefs {
     pub hotkey: usize,
+    pub clips: bool,
+    pub retention: usize,
     pub history: History,
 }
 impl Prefs {
@@ -60,6 +62,13 @@ impl Prefs {
         let mut lines = data.lines();
         out.hotkey = lines.next().and_then(|s| s.parse().ok()).unwrap_or(0);
         for line in lines {
+            if let Some(setting) = line.strip_prefix("!clipboard\t") {
+                if let Some((enabled, period)) = setting.split_once('\t') {
+                    out.clips = enabled == "1";
+                    out.retention = period.parse::<usize>().unwrap_or(0).min(3);
+                }
+                continue;
+            }
             let mut parts = line.split('\t');
             let (Some(target), Some(pin), Some(count), Some(last)) =
                 (parts.next(), parts.next(), parts.next(), parts.next())
@@ -81,6 +90,7 @@ impl Prefs {
     }
     fn encode(&self) -> String {
         let mut data = format!("{}\n", self.hotkey);
+        let _ = writeln!(data, "!clipboard\t{}\t{}", self.clips as u8, self.retention);
         for (t, u) in &self.history {
             let _ = writeln!(data, "{t}\t{}\t{}\t{}", u.pinned as u8, u.count, u.last);
         }
@@ -134,6 +144,8 @@ mod tests {
     fn prefs_roundtrip() {
         let mut p = Prefs {
             hotkey: 2,
+            clips: true,
+            retention: 2,
             ..Default::default()
         };
         p.history.insert(
@@ -146,6 +158,9 @@ mod tests {
         );
         let copy = Prefs::parse(&p.encode());
         assert_eq!(copy.hotkey, 2);
+        assert!(copy.clips);
+        assert_eq!(copy.retention, 2);
+        assert!(!Prefs::parse("0\n").clips);
         assert_eq!(copy.history, p.history);
     }
     #[test]

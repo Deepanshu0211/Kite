@@ -1,3 +1,6 @@
+mod tools;
+mod workers;
+const EXPIRE: usize = 3;
 use crate::{
     native::*,
     paint::{self, Canvas, ROWS},
@@ -9,6 +12,7 @@ use kite::{
     search::{self, Item, Kind, Scope},
     storage::{self, Prefs},
 };
+use kite::{clipboard::Clips, exclusions::Exclusions};
 use std::{
     collections::HashMap,
     sync::mpsc::{self, Receiver, Sender},
@@ -33,6 +37,7 @@ pub enum View {
     Main,
     Hotkeys,
     Help,
+    Privacy,
 }
 #[derive(Clone, Copy)]
 pub enum Action {
@@ -42,10 +47,20 @@ pub enum Action {
     Web,
     Help,
     Hotkey,
+    Privacy,
+    Remove,
+    Parent,
+    Exclude,
+    Clear,
 }
 impl Action {
     pub fn label(self, item: Option<&Item>) -> &'static str {
         match self {
+            Self::Privacy => "Clipboard Settings",
+            Self::Remove => "Delete Entry",
+            Self::Clear => "Clear History…",
+            Self::Parent => "Open Parent Folder",
+            Self::Exclude => "Exclude Folder",
             Self::Open => item.map_or("Open", Item::verb),
             Self::Pin => {
                 if item.is_some_and(|a| a.usage.pinned) {
@@ -70,6 +85,11 @@ impl Action {
     }
     pub fn shortcut(self) -> &'static str {
         match self {
+            Self::Privacy => "Ctrl  Shift  H",
+            Self::Remove => "Delete",
+            Self::Clear => "",
+            Self::Parent => "Ctrl  O",
+            Self::Exclude => "",
             Self::Open => "Enter",
             Self::Pin => "Ctrl  P",
             Self::Copy => "Ctrl  Shift  C",
@@ -81,6 +101,8 @@ impl Action {
 }
 enum Event {
     Apps(Apps),
+    Indexed(u64, Option<Vec<Item>>),
+    Copied(u64, String),
     Icon(String, Option<Icon>),
     Files(String, Result<Vec<Item>, String>),
     Launched(Item, bool),
@@ -120,6 +142,13 @@ pub struct App {
     pub file_status: String,
     pub refreshing: bool,
     source: Apps,
+    pub lookup: workers::Lookup,
+    filters: Exclusions,
+    indexed: Vec<Item>,
+    pub clips: Clips,
+    reader: Option<workers::Reader>,
+    clip_epoch: u64,
+    confirm_clear: bool,
     index: Vec<Item>,
     files: Vec<Item>,
     prefs: Prefs,
@@ -173,6 +202,13 @@ impl App {
             file_status: String::new(),
             refreshing: false,
             source,
+            lookup: workers::Lookup::default(),
+            filters: Exclusions::read(),
+            indexed: vec![],
+            clips: Clips::default(),
+            reader: None,
+            clip_epoch: 0,
+            confirm_clear: false,
             index,
             files: vec![],
             prefs,
@@ -185,6 +221,9 @@ impl App {
         unsafe {
             SendMessageW(edit, EM_SETLIMITTEXT, 1024, 0);
             SetTimer(hwnd, RESCAN, 15 * 60 * 1000, None);
+        }
+        if app.prefs.clips && !cfg!(test) && !app.set_listener(true) {
+            app.prefs.clips = false;
         }
         app.notify(NIM_ADD);
         app.refresh(false);
@@ -217,6 +256,12 @@ impl App {
     fn receive(&mut self) {
         while let Ok(event) = self.rx.try_recv() {
             match event {
+                Event::Indexed(id, rows) if self.lookup.current(id) => self.indexed_results(rows),
+                Event::Copied(id, text) if self.reader.is_some() && id == self.clip_epoch => {
+                    self.clips.insert(text);
+                    self.refresh_clips();
+                }
+                Event::Indexed(..) | Event::Copied(..) => {}
                 Event::Apps(apps) => {
                     self.refreshing = false;
                     if !apps.is_empty() {
@@ -229,7 +274,11 @@ impl App {
                         self.toast("Couldn’t refresh applications");
                     }
                     self.refresh_notice = false;
-                    if self.view == View::Main && self.folder.is_none() {
+                    if self.visible()
+                        && self.view == View::Main
+                        && self.folder.is_none()
+                        && !self.is_clips()
+                    {
                         self.search(true);
                     }
                 }
@@ -247,7 +296,9 @@ impl App {
                             self.file_status = e;
                         }
                     }
-                    self.search(false);
+                    if self.view == View::Main {
+                        self.search(false);
+                    }
                 }
                 Event::Files(_, _) => {}
                 Event::Launched(item, true) => {
@@ -328,6 +379,7 @@ impl App {
             }
         }
         self.notice.clear();
+        self.reload_filters();
         self.scope = Scope::All;
         self.set_query("");
         if self.key.is_none() {
@@ -345,8 +397,14 @@ impl App {
         }
         self.menu = None;
         self.hover = None;
-        self.files.clear();
-        self.folder = None;
+        self.reset_search();
+        if self.is_clips() {
+            self.query.clear();
+            unsafe {
+                SetWindowTextW(self.edit, w!(""));
+            }
+            self.scope = Scope::All;
+        }
     }
     fn toggle(&mut self) {
         if self.visible() && unsafe { GetForegroundWindow() == self.hwnd } {
@@ -375,7 +433,15 @@ impl App {
     fn page(&mut self, view: View) {
         self.menu = None;
         self.hover = None;
+        self.confirm_clear = false;
         self.view = view;
+        if view == View::Main && self.is_clips() && self.reader.is_none() {
+            self.scope = Scope::All;
+            self.query.clear();
+            unsafe {
+                SetWindowTextW(self.edit, w!(""));
+            }
+        }
         self.selected = if view == View::Hotkeys {
             self.key.unwrap_or(0)
         } else {
@@ -395,14 +461,34 @@ impl App {
         self.invalidate();
     }
     fn search(&mut self, keep: bool) {
-        let old = if keep && self.selected != 0 {
+        let old = if keep && (self.selected != 0 || self.menu.is_some() || self.is_clips()) {
             self.current().map(|i| i.target.clone())
         } else {
             None
         };
+        if !keep {
+            self.lookup.cancel();
+            self.indexed.clear();
+            self.menu = None;
+            self.start = 0;
+            if self.folder.is_none() {
+                self.file_status.clear();
+            }
+        }
+        let hint = self.hint();
+        if crate::HINT_TEXT.replace(hint) != hint {
+            unsafe {
+                InvalidateRect(self.edit, null(), 0);
+            }
+        }
         let q = self.query.trim();
         self.rows.clear();
-        if let Some((path, tail)) = storage::split_path(self.query.trim_start()) {
+        if self.is_clips() {
+            self.folder = None;
+            self.files.clear();
+            self.clips.expire(self.prefs.retention);
+            self.rows = self.clips.search(q);
+        } else if let Some((path, tail)) = storage::split_path(self.query.trim_start()) {
             if self.folder.as_ref() != Some(&path) {
                 self.folder = Some(path.clone());
                 self.files.clear();
@@ -418,32 +504,53 @@ impl App {
                 self.rows.push(self.files[i].clone());
             }
         } else {
-            self.folder = None;
+            if self.folder.take().is_some() {
+                self.file_status.clear();
+            }
             self.files.clear();
-            if self.scope != Scope::Apps
-                && let Some(answer) = math::evaluate(q)
+            let files_only = self.is_files();
+            if !files_only {
+                if self.scope != Scope::Apps
+                    && let Some(answer) = math::evaluate(q)
+                {
+                    self.rows
+                        .push(Item::new(&answer, &answer, Kind::Answer, ""));
+                }
+                for i in search::rank(&self.index, q, self.scope) {
+                    self.rows.push(self.index[i].clone());
+                }
+            }
+            let web = (self.scope == Scope::All && !q.is_empty()).then(|| search::web(q));
+            let url = web.as_ref().is_some_and(|i| i.kind == Kind::Url);
+            if !keep
+                && (self.scope == Scope::All || files_only)
+                && !url
+                && !self.rows.first().is_some_and(|i| i.kind == Kind::Answer)
+                && q.chars().count() >= if files_only { 2 } else { 3 }
+                && q.chars().any(char::is_alphanumeric)
             {
+                self.lookup.start(&self.mail, q, &self.filters, files_only);
+            }
+            if files_only {
+                self.rows.clone_from(&self.indexed);
+            } else if self.scope == Scope::All {
+                let insert = self.rows.len().min(4);
                 self.rows
-                    .push(Item::new(&answer, &answer, Kind::Answer, ""));
+                    .splice(insert..insert, self.indexed.iter().take(5).cloned());
             }
-            for i in search::rank(&self.index, q, self.scope) {
-                self.rows.push(self.index[i].clone());
-            }
-            if self.scope == Scope::All && !q.is_empty() {
-                let web = search::web(q);
-                if web.kind == Kind::Url {
+            if let Some(web) = web {
+                if url {
                     self.rows.insert(0, web);
-                } else {
+                } else if !self.lookup.pending || !self.rows.is_empty() {
                     self.rows.push(web);
                 }
             }
         }
         self.selected = old
             .as_ref()
-            .and_then(|t| self.rows.iter().position(|a| &a.target == t))
+            .and_then(|t| self.rows.iter().position(|i| &i.target == t))
             .unwrap_or(0);
-        if !keep {
-            self.start = 0;
+        if keep && self.menu.is_some() && self.current().map(|i| &i.target) != old.as_ref() {
             self.menu = None;
         }
         self.hover = None;
@@ -469,36 +576,64 @@ impl App {
         self.rows.get(self.selected)
     }
     pub fn actions(&self) -> Vec<Action> {
-        let mut actions = vec![];
+        let mut out = Vec::new();
         if let Some(i) = self.current() {
-            actions.push(Action::Open);
-            if self.folder.is_none() && i.pinnable() {
-                actions.push(Action::Pin);
-            }
-            if i.kind != Kind::Answer {
-                actions.push(Action::Copy);
-            }
-            if self.folder.is_none()
-                && !self.query.trim().is_empty()
-                && !matches!(i.kind, Kind::Web | Kind::Url)
-            {
-                actions.push(Action::Web);
+            out.push(Action::Open);
+            if self.is_clips() {
+                out.push(Action::Remove);
+            } else {
+                if i.pinnable() && self.in_catalog() {
+                    out.push(Action::Pin);
+                }
+                if i.kind != Kind::Answer {
+                    out.push(Action::Copy);
+                }
+                if self.has_file() {
+                    out.push(Action::Parent);
+                    if self.folder.is_none() {
+                        out.push(Action::Exclude);
+                    }
+                } else if self.in_catalog()
+                    && !self.query.trim().is_empty()
+                    && !matches!(i.kind, Kind::Web | Kind::Url)
+                {
+                    out.push(Action::Web);
+                }
             }
         }
-        actions.extend([Action::Help, Action::Hotkey]);
-        actions
+        if self.is_clips() {
+            out.push(Action::Privacy);
+            if !self.clips.is_empty() {
+                out.push(Action::Clear);
+            }
+        }
+        out.extend([Action::Help, Action::Hotkey]);
+        out
     }
     fn act(&mut self, a: Action) {
         self.menu = None;
         self.invalidate();
         let item = self.current().cloned();
         match a {
+            Action::Parent => self.open_parent(),
+            Action::Exclude => self.exclude_folder(),
+            Action::Privacy => self.page(View::Privacy),
+            Action::Clear => {
+                self.page(View::Privacy);
+                self.selected = 3;
+            }
+            Action::Remove => self.remove_clip(),
             Action::Hotkey => self.page(View::Hotkeys),
             Action::Help => self.page(View::Help),
-            Action::Web if self.folder.is_none() && !self.query.trim().is_empty() => {
+            Action::Web
+                if !self.is_files()
+                    && !self.is_clips()
+                    && self.folder.is_none()
+                    && !self.query.trim().is_empty() =>
+            {
                 self.run(search::web(&self.query))
             }
-            Action::Pin if self.folder.is_none() => {
+            Action::Pin if self.in_catalog() => {
                 let Some(i) = item.filter(Item::pinnable) else {
                     return;
                 };
@@ -512,6 +647,7 @@ impl App {
                 self.search(true);
                 self.toast(if pinned { "Pinned to top" } else { "Unpinned" });
             }
+            Action::Copy if self.is_clips() => self.copy_clip(),
             Action::Copy => {
                 let Some(i) = item else { return };
                 let s = if matches!(i.kind, Kind::File | Kind::Url | Kind::Web)
@@ -536,7 +672,19 @@ impl App {
         }
     }
     fn run(&mut self, item: Item) {
+        if item.kind == Kind::Clip {
+            self.copy_clip();
+            return;
+        }
         match item.target.as_str() {
+            ":find" => self.change_scope(Scope::Files),
+            ":clips" => self.change_scope(Scope::Clips),
+            ":privacy" => {
+                self.scope = Scope::Clips;
+                self.set_query("");
+                self.page(View::Privacy);
+            }
+            ":filters" => self.edit_filters(),
             ":refresh" => self.refresh(true),
             ":browse" => self.set_query(r"~\"),
             ":help" => self.page(View::Help),
@@ -569,6 +717,7 @@ impl App {
         match self.view {
             View::Main => self.act(Action::Open),
             View::Help => self.page(View::Main),
+            View::Privacy => self.privacy_action(),
             View::Hotkeys => {
                 let next = self.selected;
                 if self.key != Some(next) {
@@ -607,6 +756,9 @@ impl App {
         } else if self.view == View::Main {
             self.selected = step(self.selected, delta, self.rows.len(), wrap);
             self.reveal();
+        } else if self.view == View::Privacy {
+            self.confirm_clear = false;
+            self.selected = step(self.selected, delta, self.privacy_rows().len(), wrap);
         } else if self.view == View::Hotkeys {
             self.selected = step(self.selected, delta, KEYS.len(), wrap);
         }
@@ -616,13 +768,14 @@ impl App {
         if self.view != View::Main {
             return;
         }
-        if self.folder.is_some() {
+        if self.folder.is_some()
+            || (self.has_file() && self.current().is_some_and(|i| i.kind == Kind::Folder))
+        {
             if let Some(i) = self.current().filter(|i| i.kind == Kind::Folder) {
                 self.set_query(&format!("{}\\", i.target));
             }
         } else {
-            self.scope = self.scope.next();
-            self.search(false);
+            self.change_scope(self.scope.next());
         }
     }
     fn actions_toggle(&mut self) {
@@ -643,6 +796,13 @@ impl App {
             return true;
         }
         match vk {
+            0x48 if ctrl && shift => self.page(View::Privacy),
+            0x48 if ctrl => self.change_scope(Scope::Clips),
+            0x46 if ctrl => self.change_scope(Scope::Files),
+            VK_DELETE if self.is_clips() && self.view == View::Main && self.menu.is_none() => {
+                self.remove_clip()
+            }
+            0x4f if ctrl && self.view == View::Main => self.open_parent(),
             VK_UP => self.move_by(-1, true),
             VK_DOWN => self.move_by(1, true),
             VK_PRIOR => self.move_by(-(ROWS as isize), false),
@@ -694,7 +854,9 @@ impl App {
             return;
         }
         let idx = self.start + ((y - paint::TOP).max(0) / paint::ROW) as usize;
-        let len = if self.view == View::Hotkeys {
+        let len = if self.view == View::Privacy {
+            self.privacy_rows().len()
+        } else if self.view == View::Hotkeys {
             KEYS.len()
         } else {
             self.rows.len()
@@ -733,6 +895,16 @@ impl App {
     }
     pub fn event(&mut self, msg: u32, wp: usize, lp: isize) -> bool {
         match msg {
+            WM_CLIPBOARDUPDATE => {
+                if let Some(reader) = &self.reader {
+                    reader.update(self.clip_epoch, &self.filters);
+                }
+            }
+            WM_TIMER if wp == EXPIRE => {
+                if self.clips.expire(self.prefs.retention) {
+                    self.refresh_clips();
+                }
+            }
             WM_HOTKEY => self.toggle(),
             OPEN => self.show(),
             BLUR => {
@@ -751,6 +923,7 @@ impl App {
             DATA => self.receive(),
             WM_PAINT => self.canvas.paint(self),
             WM_TIMER if wp == TOAST => {
+                self.confirm_clear = false;
                 self.notice.clear();
                 unsafe {
                     KillTimer(self.hwnd, TOAST);
@@ -789,6 +962,8 @@ impl App {
 }
 impl Drop for App {
     fn drop(&mut self) {
+        self.lookup.cancel();
+        self.set_listener(false);
         if let Some(i) = self.key {
             unregister(self.hwnd, i);
         }
