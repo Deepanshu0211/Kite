@@ -1,0 +1,13 @@
+{
+  "version": "0.3.0",
+  "cpu": "Intel Core i5-13420H",
+  "os": "Windows 11 Home 10.0.26300 x64",
+  "scale_percent": 100,
+  "rust": "1.98.1",
+  "apps": 209,
+  "entries": 234,
+  "exe_bytes": 918016,
+  "private_bytes": 5287936,
+  "working_set_bytes": 26574848,
+  "sha256": "99eb95dcb1044d76bdf5ad9ee94d9a56d30247d2bbf1230440be703f7924bb30"
+}

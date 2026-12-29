@@ -1,48 +1,77 @@
 # Kite benchmarks
 
-The snapshots below measure Kite release builds on Windows x64. No competing launcher was timed. Each CSV contains a one-based sample number and elapsed nanoseconds in collection order. It contains no application names or user queries.
+The snapshots below measure Kite release builds on Windows x64. No competing launcher was timed. Each raw timing CSV contains a one-based sample number and elapsed nanoseconds in collection order. It contains no application names or user queries.
 
-## 0.3.0 results
+<!-- kite-performance:start -->
+## All versions
 
-| Measurement | Samples | Median | p95 | p99 | Raw data |
-| --- | ---: | ---: | ---: | ---: | --- |
-| Rank 234 local entries | 10,000 | 23.5 µs | 27.1 µs | 92.9 µs | [local.csv](v0.3.0/local.csv) |
-| Rank 10,000 entries | 2,000 | 929.3 µs | 5,366.1 µs | 9,824.0 µs | [expanded.csv](v0.3.0/expanded.csv) |
-| Filter 50 clipboard entries | 2,000 | 68.5 µs | 98.6 µs | 692.3 µs | [history.csv](v0.3.0/history.csv) |
-| Windows Search lookup | 25 | 16.813 ms | 56.526 ms | 58.802 ms | [indexed.csv](v0.3.0/indexed.csv) |
-| Edit to immediate drawing | 120 | 2.254 ms | 3.645 ms | 5.390 ms | [typing.csv](v0.3.0/typing.csv) |
-| Hotkey message to drawing | 25 | 22.052 ms | 27.966 ms | 28.224 ms | [reopen.csv](v0.3.0/reopen.csv) |
+Windows x64 release measurements. A dash means the feature was unavailable. The first drawing and indexing times are single observations. Idle memory was sampled five seconds after launch.
 
-| Single observation | Value | Measurement |
-| --- | ---: | --- |
-| First paint with populated cache | 57.164 ms | [Window creation to GDI flush](v0.3.0/first_frame.csv) |
-| App discovery and catalog construction | 1,240.052 ms | [209 apps plus 25 entries](v0.3.0/discovery.csv) |
-| Release executable | 918,016 bytes · 896.5 KiB | Windows x64 |
-| Hidden private bytes | 5,287,936 bytes · 5.04 MiB | Five seconds after launch, before opening search or enabling history |
-| Hidden working set | 26,574,848 bytes · 25.34 MiB | Same process and instant |
+| Metric | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
+| --- | ---: | ---: |
+| Apps / local entries | 209 / 234 | 209 / 230 |
+| Rank local catalog · median | 23.5 µs | 22.1 µs |
+| Rank 10,000 entries · median | 0.929 ms | 0.836 ms |
+| Indexed file lookup · median | 16.813 ms | — |
+| Filter 50 sample clips · median | 68.5 µs | — |
+| Edit to drawing · median | 2.254 ms | 3.362 ms |
+| Reopen to drawing · median | 22.052 ms | 19.300 ms |
+| First drawing | 57.164 ms | 64.446 ms |
+| App discovery and indexing | 1,240.052 ms | 771.323 ms |
+| Executable | 896.5 KiB | 796.0 KiB |
+| Idle private memory | 5.04 MiB | 8.21 MiB |
+| Idle working set | 25.34 MiB | 37.24 MiB |
+
+[Download exact nanoseconds and bytes](history.csv)
+
+## Full results
+
+### v0.3.0 · 209 apps, 234 entries
+
+Intel Core i5-13420H · Windows 11 Home 10.0.26300 x64 · 100% scale · Rust 1.98.1
+
+| Measurement | Samples | Median or single value | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| [Rank local catalog](v0.3.0/local.csv) | 10,000 | 23.5 µs | 27.1 µs | 92.9 µs |
+| [Rank 10,000 entries](v0.3.0/expanded.csv) | 2,000 | 0.929 ms | 5.366 ms | 9.824 ms |
+| [Indexed file lookup](v0.3.0/indexed.csv) | 25 | 16.813 ms | 56.526 ms | 58.802 ms |
+| [Filter 50 sample clips](v0.3.0/history.csv) | 2,000 | 68.5 µs | 98.6 µs | 692.3 µs |
+| [Edit to drawing](v0.3.0/typing.csv) | 120 | 2.254 ms | 3.645 ms | 5.390 ms |
+| [Reopen to drawing](v0.3.0/reopen.csv) | 25 | 22.052 ms | 27.966 ms | 28.224 ms |
+| [First drawing](v0.3.0/first_frame.csv) | 1 | 57.164 ms | — | — |
+| [App discovery and indexing](v0.3.0/discovery.csv) | 1 | 1,240.052 ms | — | — |
+| [Executable](v0.3.0/build.json) | 1 | 896.5 KiB | — | — |
+| [Idle private memory](v0.3.0/build.json) | 1 | 5.04 MiB | — | — |
+| [Idle working set](v0.3.0/build.json) | 1 | 25.34 MiB | — | — |
+
+[Build metadata](v0.3.0/build.json) · SHA-256 `99eb95dcb1044d76bdf5ad9ee94d9a56d30247d2bbf1230440be703f7924bb30`
+
+### v0.2.0 · 209 apps, 230 entries
+
+Intel Core i5-13420H · Windows 11 Home 10.0.26300 x64 · 100% scale · Rust 1.98.1
+
+| Measurement | Samples | Median or single value | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| [Rank local catalog](windows-x64/local.csv) | 10,000 | 22.1 µs | 25.3 µs | 42.3 µs |
+| [Rank 10,000 entries](windows-x64/expanded.csv) | 2,000 | 0.836 ms | 1.268 ms | 2.609 ms |
+| [Edit to drawing](windows-x64/typing.csv) | 120 | 3.362 ms | 5.890 ms | 6.902 ms |
+| [Reopen to drawing](windows-x64/reopen.csv) | 25 | 19.300 ms | 26.303 ms | 28.104 ms |
+| [First drawing](windows-x64/first_frame.csv) | 1 | 64.446 ms | — | — |
+| [App discovery and indexing](windows-x64/discovery.csv) | 1 | 771.323 ms | — | — |
+| [Executable](windows-x64/build.json) | 1 | 796.0 KiB | — | — |
+| [Idle private memory](windows-x64/build.json) | 1 | 8.21 MiB | — | — |
+| [Idle working set](windows-x64/build.json) | 1 | 37.24 MiB | — | — |
+
+[Build metadata](windows-x64/build.json) · SHA-256 `6703ef4ce08d224be4e2275643859711a088b9e822ae9326f251f712400bfdb0`
+<!-- kite-performance:end -->
+
+## Interpreting the 0.3.0 run
 
 The window reopened 2.75 ms later at the median than in the 0.2.0 sample. The median time from edit to drawing fell by 1.11 ms. The 10,000-entry ranking run had slower tail latencies. These are single runs on a shared desktop, so the differences cannot be attributed solely to the new features.
 
 - **File lookup** queries an already-open local Windows Search connection, checks exclusions, and sorts results. The fixed inputs are readme, report, kite, notes and project, repeated five times. The timer excludes opening the connection, drawing and the 40 ms Files or 90 ms All delay. It depends on the machine’s indexed locations. The initial substring-only development pass measured 111.4 ms median. Version 0.3.0 tries indexed word prefixes first.
 - **Clipboard filtering** uses 50 generated strings of about 240 characters each, five fixed queries and 100 warm-up searches. It includes preparing previews and excludes capture and painting. No real clipboard data is collected during testing.
 - **Editing** measures immediate results. The asynchronous file lookup runs separately. The shared UI benchmark and percentile conventions are described below.
-
-## 0.2.0 reference
-
-| Measurement | Samples | Median | p95 | p99 | Raw data |
-| --- | ---: | ---: | ---: | ---: | --- |
-| Rank the local catalog of 230 entries | 10,000 | 22.1 µs | 25.3 µs | 42.3 µs | [local.csv](windows-x64/local.csv) |
-| Rank 10,000 entries | 2,000 | 836.3 µs | 1,268.1 µs | 2,608.6 µs | [expanded.csv](windows-x64/expanded.csv) |
-| Replace search text through drawing | 120 | 3.362 ms | 5.890 ms | 6.902 ms | [typing.csv](windows-x64/typing.csv) |
-| Hotkey message through drawing | 25 | 19.300 ms | 26.303 ms | 28.104 ms | [reopen.csv](windows-x64/reopen.csv) |
-
-| Single observation | Value | Measurement |
-| --- | ---: | --- |
-| First paint with a populated app cache | 64.446 ms | [Window creation through first GDI flush](windows-x64/first_frame.csv) |
-| App discovery and catalog construction | 771.323 ms | [209 apps plus 21 additional entries](windows-x64/discovery.csv) |
-| Release executable | 815,104 bytes · 796 KiB | Size of the x64 EXE |
-| Hidden process, private bytes | 8,609,792 bytes · 8.21 MiB | PrivateMemorySize64 after five seconds |
-| Hidden process, working set | 39,047,168 bytes · 37.24 MiB | WorkingSet64 at the same instant |
 
 Private bytes measure private committed memory. The working set includes resident pages shared with other processes. These numbers describe different aspects of memory use and should not be summed. The first frame and full catalog discovery are independent measurements. In the app, discovery runs in the background.
 
@@ -60,11 +89,7 @@ The first ranking benchmark recorded 22.8 µs median and 27.1 µs p95 locally, t
 
 ## Environment
 
-- Windows 11 Home, build 10.0.26300, x64, 100% display scaling
-- Intel Core i5-13420H
-- Rust 1.98.1, x86_64-pc-windows-msvc, Cargo release profile with thin LTO and one code generation unit
-- 0.3.0 EXE SHA-256 `99eb95dcb1044d76bdf5ad9ee94d9a56d30247d2bbf1230440be703f7924bb30`
-- 0.2.0 EXE SHA-256 `6703ef4ce08d224be4e2275643859711a088b9e822ae9326f251f712400bfdb0`
+Each version lists the CPU, OS and display scale used for that run. Builds target x86_64-pc-windows-msvc with the Cargo release profile, thin LTO and one code generation unit.
 
 ## What each timer includes
 
@@ -103,3 +128,13 @@ Get-FileHash -LiteralPath $exe -Algorithm SHA256
 ```
 
 This leaves Kite running in the tray. The separate `open_calculator` integration test is opt-in because it opens another app.
+
+## Keeping release history current
+
+The release tools use PowerShell, Python 3.10 or later with the standard library, and the GitHub CLI. The interactive Windows measurements run on the release machine. The reporting scripts add no code to the launcher.
+
+1. After bumping the app version, run `./benchmarks/record.ps1` from a PowerShell prompt with Kite closed. This builds and measures Kite, captures an idle memory sample and generates the reports. It refuses to replace an existing version. Use `run.ps1` for experiments.
+2. Review the new version directory, both READMEs and `benchmarks/history.csv`. Run `python -B benchmarks/test_report.py` and `python benchmarks/report.py --check`. Commit and push the results with the update. To regenerate the reports from saved data, run `python benchmarks/report.py`.
+3. Publish the measured executable and checksum under its matching version tag. Then run `python benchmarks/report.py --publish` to refresh the history in every release description. This checks the public tags, asset sizes and SHA-256 digests against the saved records. It keeps the release text outside the generated sections.
+
+The original v0.2.0 samples retain their `windows-x64` directory to keep existing links working. Later releases use versioned directories. Each version has a `build.json` containing its catalog sizes, machine details, executable hash and byte counts.

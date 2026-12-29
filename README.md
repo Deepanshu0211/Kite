@@ -18,18 +18,26 @@ Tap **Windows** by itself to toggle Kite. Hold Windows and press another key for
 
 ## How fast is it?
 
-One release run on an Intel Core i5-13420H under Windows 11. The executable was **896.5 KiB**. The hidden process used **5.04 MiB of private memory** five seconds after launch, before opening file search or enabling history.
+<!-- kite-performance:start -->
+Windows x64 release measurements. A dash means the feature was unavailable. The first drawing and indexing times are single observations. Idle memory was sampled five seconds after launch.
 
-| Operation | Median | p95 | Samples |
-| --- | ---: | ---: | ---: |
-| Rank 234 local entries | 23.5 µs | 27.1 µs | 10,000 |
-| Rank 10,000 entries in an expanded catalog | 0.929 ms | 5.366 ms | 2,000 |
-| Query Windows Search and filter file results | 16.81 ms | 56.53 ms | 25 |
-| Filter 50 synthetic clipboard entries | 68.5 µs | 98.6 µs | 2,000 |
-| Update the search field and draw immediate results | 2.25 ms | 3.64 ms | 120 |
-| Reopen the window from a hotkey message | 22.05 ms | 27.97 ms | 25 |
+| Metric | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
+| --- | ---: | ---: |
+| Apps / local entries | 209 / 234 | 209 / 230 |
+| Rank local catalog · median | 23.5 µs | 22.1 µs |
+| Rank 10,000 entries · median | 0.929 ms | 0.836 ms |
+| Indexed file lookup · median | 16.813 ms | — |
+| Filter 50 sample clips · median | 68.5 µs | — |
+| Edit to drawing · median | 2.254 ms | 3.362 ms |
+| Reopen to drawing · median | 22.052 ms | 19.300 ms |
+| First drawing | 57.164 ms | 64.446 ms |
+| App discovery and indexing | 1,240.052 ms | 771.323 ms |
+| Executable | 896.5 KiB | 796.0 KiB |
+| Idle private memory | 5.04 MiB | 8.21 MiB |
+| Idle working set | 25.34 MiB | 37.24 MiB |
 
-Indexed lookup excludes the 40 ms pause after typing in Files and 90 ms pause in All. The last two measurements end when Windows flushes the drawing commands. Physical keyboard latency and monitor refresh are outside the measurement. These figures describe Kite alone. [See the raw samples, memory definitions, first frame, indexing and reproduction steps.](benchmarks/README.md)
+File timings exclude the typing delay. Drawing ends at the GDI flush. Desktop load and app catalogs vary between runs. [All percentiles and raw timings](benchmarks/README.md) · [Download CSV](benchmarks/history.csv)
+<!-- kite-performance:end -->
 
 ## What you can do
 
