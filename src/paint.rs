@@ -1,0 +1,584 @@
+//! Immediate-mode GDI drawing over a double buffer. Layout is in 96-DPI units.
+use super::*;
+use crate::{
+    native::{KEYS, wide},
+    state::View,
+};
+use kite::search::Kind;
+
+pub const WIDTH: i32 = 656;
+pub const HEIGHT: i32 = 456;
+pub const ROWS: usize = 7;
+pub const TOP: i32 = 96;
+pub const ROW: i32 = 44;
+pub const FOOT: i32 = 410;
+const fn rgb(hex: u32) -> u32 {
+    ((hex & 0xff) << 16) | (hex & 0xff00) | ((hex >> 16) & 0xff)
+}
+pub const BG: u32 = rgb(0x121214);
+pub const TEXT: u32 = rgb(0xf4f4f6);
+pub const HINT: u32 = rgb(0x97979f);
+pub const EDGE: u32 = rgb(0x404044);
+const SUB: u32 = rgb(0xb1b1ba);
+const LINE: u32 = rgb(0x29292c);
+const SELECTED: u32 = rgb(0x2b2b2e);
+const HOVER: u32 = rgb(0x202023);
+const CHIP: u32 = rgb(0x303034);
+const ACCENT: u32 = rgb(0xff8977);
+const FONT: &str = "Segoe UI Variable Text";
+const ICON: &str = "Segoe Fluent Icons";
+
+pub struct Canvas {
+    pub scale: f32,
+    pub input: HFONT,
+    normal: HFONT,
+    bold: HFONT,
+    meta: HFONT,
+    small: HFONT,
+    key: HFONT,
+    glyph: HFONT,
+    mini: HFONT,
+}
+impl Canvas {
+    pub fn new(scale: f32) -> Self {
+        let font = |name: &str, size: i32, weight: i32| unsafe {
+            CreateFontW(
+                -((size as f32 * scale).round() as i32),
+                0,
+                0,
+                0,
+                weight,
+                0,
+                0,
+                0,
+                DEFAULT_CHARSET as u32,
+                0,
+                0,
+                ANTIALIASED_QUALITY as u32,
+                0,
+                wide(name).as_ptr(),
+            )
+        };
+        Self {
+            scale,
+            input: font(FONT, 19, 400),
+            normal: font(FONT, 16, 400),
+            bold: font(FONT, 16, 600),
+            meta: font(FONT, 14, 400),
+            small: font(FONT, 13, 500),
+            key: font(FONT, 12, 500),
+            glyph: font(ICON, 19, 400),
+            mini: font(ICON, 13, 400),
+        }
+    }
+    pub fn px(&self, v: i32) -> i32 {
+        (v as f32 * self.scale).round() as i32
+    }
+    #[cfg(test)]
+    pub fn preview(&self, app: &App, name: &str) {
+        let Some(folder) = std::env::var_os("KITE_PREVIEW_DIR") else {
+            return;
+        };
+        unsafe {
+            let (w, h) = (self.px(WIDTH), self.px(HEIGHT));
+            let info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: 40,
+                    biWidth: w,
+                    biHeight: -h,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let mut pixels = null_mut();
+            let dc = CreateCompatibleDC(null_mut());
+            let bmp = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut pixels, null_mut(), 0);
+            assert!(!bmp.is_null());
+            let old = SelectObject(dc, bmp);
+            SetBkMode(dc, TRANSPARENT as i32);
+            SelectObject(dc, GetStockObject(NULL_PEN));
+            SelectObject(dc, GetStockObject(DC_BRUSH));
+            let frame = Frame { f: self, dc };
+            frame.draw(app);
+            if app.view == View::Main {
+                SetViewportOrgEx(dc, self.px(54), self.px(19), null_mut());
+                SendMessageW(app.edit, WM_PRINTCLIENT, dc as usize, PRF_CLIENT as isize);
+                if app.query.is_empty() {
+                    SelectObject(dc, self.input);
+                    SetTextColor(dc, HINT);
+                    let mut rect = RECT {
+                        left: 3,
+                        top: 0,
+                        right: self.px(WIDTH - 185),
+                        bottom: self.px(29),
+                    };
+                    DrawTextW(
+                        dc,
+                        w!("Search apps and commands…"),
+                        -1,
+                        &mut rect,
+                        DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS,
+                    );
+                }
+            }
+            GdiFlush();
+            let mut data = Vec::new();
+            data.extend_from_slice(&w.to_le_bytes());
+            data.extend_from_slice(&h.to_le_bytes());
+            data.extend_from_slice(std::slice::from_raw_parts(
+                pixels.cast::<u8>(),
+                (w * h * 4) as usize,
+            ));
+            std::fs::write(
+                std::path::Path::new(&folder).join(format!("{name}.bgra")),
+                data,
+            )
+            .unwrap();
+            SelectObject(dc, old);
+            DeleteObject(bmp);
+            DeleteDC(dc);
+        }
+    }
+    pub fn paint(&self, app: &App) {
+        unsafe {
+            let mut ps = PAINTSTRUCT::default();
+            let dst = BeginPaint(app.hwnd, &mut ps);
+            let dc = CreateCompatibleDC(dst);
+            let (w, h) = (self.px(WIDTH), self.px(HEIGHT));
+            let bmp = CreateCompatibleBitmap(dst, w, h);
+            let old = SelectObject(dc, bmp);
+            SetBkMode(dc, TRANSPARENT as i32);
+            SelectObject(dc, GetStockObject(NULL_PEN));
+            SelectObject(dc, GetStockObject(DC_BRUSH));
+            let frame = Frame { f: self, dc };
+            frame.draw(app);
+            BitBlt(dst, 0, 0, w, h, dc, 0, 0, SRCCOPY);
+            SelectObject(dc, old);
+            DeleteObject(bmp);
+            DeleteDC(dc);
+            EndPaint(app.hwnd, &ps);
+        }
+    }
+}
+impl Drop for Canvas {
+    fn drop(&mut self) {
+        for f in [
+            self.input,
+            self.normal,
+            self.bold,
+            self.meta,
+            self.small,
+            self.key,
+            self.glyph,
+            self.mini,
+        ] {
+            unsafe {
+                DeleteObject(f);
+            }
+        }
+    }
+}
+struct Frame<'a> {
+    f: &'a Canvas,
+    dc: HDC,
+}
+const LEFT: u32 = DT_LEFT;
+const RIGHT: u32 = DT_RIGHT;
+const CENTER: u32 = DT_CENTER;
+impl Frame<'_> {
+    fn px(&self, v: i32) -> i32 {
+        self.f.px(v)
+    }
+    fn fill(&self, x: i32, y: i32, w: i32, h: i32, r: i32, c: u32) {
+        let rect = RECT {
+            left: self.px(x),
+            top: self.px(y),
+            right: self.px(x + w),
+            bottom: self.px(y + h),
+        };
+        unsafe {
+            SetDCBrushColor(self.dc, c);
+            if r > 0 {
+                RoundRect(
+                    self.dc,
+                    rect.left,
+                    rect.top,
+                    rect.right + 1,
+                    rect.bottom + 1,
+                    self.px(2 * r),
+                    self.px(2 * r),
+                );
+            } else {
+                FillRect(self.dc, &rect, GetStockObject(DC_BRUSH));
+            }
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn label(&self, s: &str, x: i32, y: i32, w: i32, h: i32, font: HFONT, c: u32, align: u32) {
+        let mut rect = RECT {
+            left: self.px(x),
+            top: self.px(y),
+            right: self.px(x + w),
+            bottom: self.px(y + h),
+        };
+        let s = wide(s);
+        unsafe {
+            SelectObject(self.dc, font);
+            SetTextColor(self.dc, c);
+            DrawTextW(
+                self.dc,
+                s.as_ptr(),
+                -1,
+                &mut rect,
+                align | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS,
+            );
+        }
+    }
+    fn key(&self, s: &str, x: i32, y: i32, w: i32) {
+        self.fill(x, y, w, 21, 5, CHIP);
+        self.label(s, x, y - 1, w, 21, self.f.key, rgb(0xdddde2), CENTER);
+    }
+    fn logo(&self, h: HICON, x: i32, y: i32, size: i32) {
+        unsafe {
+            DrawIconEx(
+                self.dc,
+                self.px(x),
+                self.px(y),
+                h,
+                self.px(size),
+                self.px(size),
+                0,
+                null_mut(),
+                DI_NORMAL,
+            );
+        }
+    }
+    fn draw(&self, a: &App) {
+        let f = self.f;
+        self.fill(0, 0, WIDTH, HEIGHT, 0, BG);
+        self.fill(0, 61, WIDTH, 1, 0, LINE);
+        self.fill(0, FOOT, WIDTH, HEIGHT - FOOT, 0, rgb(0x18181a));
+        self.fill(0, FOOT, WIDTH, 1, 0, LINE);
+        if a.view != View::Main {
+            self.page(a);
+            return;
+        }
+        self.label("\u{e721}", 19, 0, 27, 62, f.glyph, SUB, CENTER);
+        if let Some(selected) = a.menu {
+            let title = a.current().map_or("Kite", |item| item.name.as_str());
+            self.label(
+                &format!("Actions for {title}"),
+                22,
+                61,
+                WIDTH - 50,
+                35,
+                f.small,
+                SUB,
+                LEFT,
+            );
+            self.key("Esc", WIDTH - 53, 21, 33);
+            for (i, action) in a.actions().iter().enumerate() {
+                let y = TOP + ROW * i as i32;
+                if i == selected {
+                    self.fill(10, y, WIDTH - 20, ROW - 1, 8, SELECTED);
+                }
+                let mark = match action {
+                    state::Action::Open => "\u{e8a7}",
+                    state::Action::Copy => "\u{e8c8}",
+                    state::Action::Web => "\u{e774}",
+                    state::Action::Help => "\u{e897}",
+                    state::Action::Hotkey => "\u{e765}",
+                    state::Action::Pin => "\u{e718}",
+                };
+                self.label(mark, 19, y, 30, ROW, f.glyph, SUB, CENTER);
+                self.label(
+                    action.label(a.current()),
+                    61,
+                    y,
+                    330,
+                    ROW,
+                    f.normal,
+                    TEXT,
+                    LEFT,
+                );
+                self.label(
+                    action.shortcut(),
+                    WIDTH - 201,
+                    y,
+                    175,
+                    ROW,
+                    f.meta,
+                    SUB,
+                    RIGHT,
+                );
+            }
+            self.logo(a.logo, 20, FOOT + 12, 22);
+            self.label("Kite", 50, FOOT, 140, 46, f.meta, TEXT, LEFT);
+            self.label("Back", WIDTH - 121, FOOT, 54, 46, f.meta, TEXT, RIGHT);
+            self.key("Esc", WIDTH - 53, FOOT + 13, 33);
+            self.border();
+            return;
+        }
+        self.label(
+            if a.folder.is_some() {
+                "Files"
+            } else {
+                a.scope.label()
+            },
+            WIDTH - 109,
+            0,
+            49,
+            62,
+            f.meta,
+            SUB,
+            RIGHT,
+        );
+        self.key("Tab", WIDTH - 52, 21, 32);
+        let heading = if a.folder.is_some() {
+            "Files and folders"
+        } else if !a.query.trim().is_empty() {
+            "Results"
+        } else if a.rows.first().is_some_and(|i| i.usage.pinned) {
+            "Pinned and suggested"
+        } else {
+            "Suggestions"
+        };
+        self.label(heading, 23, 61, 330, 35, f.small, HINT, LEFT);
+        if a.folder.is_some() {
+            self.label(
+                "Tab to browse a folder",
+                WIDTH - 221,
+                66,
+                196,
+                36,
+                f.meta,
+                HINT,
+                RIGHT,
+            );
+        }
+        if a.rows.is_empty() {
+            self.label("\u{e721}", 0, 200, WIDTH, 34, f.glyph, HINT, CENTER);
+            let msg = if a.folder.is_some() && !a.file_status.is_empty() {
+                &a.file_status
+            } else {
+                "No results found"
+            };
+            self.label(msg, 16, 236, WIDTH - 32, 30, f.bold, SUB, CENTER);
+            let tip = if a.folder.is_some() {
+                "Try a different folder or file name"
+            } else {
+                "Try a different search or press Tab to change filters"
+            };
+            self.label(tip, 16, 266, WIDTH - 32, 26, f.meta, HINT, CENTER);
+        }
+        for (i, item) in a.rows.iter().enumerate().skip(a.start).take(ROWS) {
+            let y = TOP + (i - a.start) as i32 * ROW;
+            self.highlight(a, i, y);
+            if let Some(Some(icon)) = a.icons.get(&item.target) {
+                self.logo(icon.raw(), 23, y + 10, 24);
+            } else {
+                let (mark, color) = match item.kind {
+                    Kind::App => ("\u{e71d}", 0xb4b4b4),
+                    Kind::Folder => ("\u{e8b7}", 0xffc75c),
+                    Kind::File => ("\u{e8a5}", 0xb1becd),
+                    Kind::Command => match item.target.as_str() {
+                        ":hotkey" | ":help" => ("\u{e765}", 0xf2ac82),
+                        ":refresh" => ("\u{e72c}", 0x68ceab),
+                        ":quit" => ("\u{e7e8}", 0xff8977),
+                        ":browse" => ("\u{e838}", 0xfec75f),
+                        "ms-screenclip:" => ("\u{e8c8}", 0xf4a1ad),
+                        _ => ("\u{e713}", 0xc4c4c8),
+                    },
+                    Kind::Answer => ("\u{e8ef}", 0x79ddae),
+                    Kind::Web | Kind::Url => ("\u{e774}", 0xb4b4b4),
+                };
+                self.label(mark, 21, y, 30, ROW, f.glyph, rgb(color), CENTER);
+            }
+            self.label(
+                &item.name,
+                62,
+                y - 1,
+                WIDTH - 216,
+                ROW,
+                if item.kind == Kind::Answer {
+                    f.bold
+                } else {
+                    f.normal
+                },
+                if item.kind == Kind::Answer {
+                    rgb(0x85e1bb)
+                } else {
+                    TEXT
+                },
+                LEFT,
+            );
+            if item.usage.pinned {
+                self.label("\u{e718}", WIDTH - 154, y, 22, ROW, f.mini, ACCENT, CENTER);
+            }
+            if i == a.selected || item.kind != Kind::App {
+                self.label(
+                    item.kind.label(),
+                    WIDTH - 132,
+                    y - 1,
+                    106,
+                    ROW,
+                    f.meta,
+                    if i == a.selected { SUB } else { HINT },
+                    RIGHT,
+                );
+            }
+        }
+        if a.rows.len() > ROWS && a.start > 0 {
+            let size = ROW * ROWS as i32 - 6;
+            let bar = (size * ROWS as i32 / a.rows.len() as i32).max(22);
+            let off = (size - bar) * a.start as i32 / (a.rows.len() - ROWS) as i32;
+            self.fill(WIDTH - 6, TOP + 3 + off, 3, bar, 2, EDGE);
+        }
+        self.logo(a.logo, 20, FOOT + 12, 22);
+        if !a.notice.is_empty() {
+            self.label(&a.notice, 51, FOOT, 315, 46, f.meta, ACCENT, LEFT);
+        } else {
+            self.label("Kite", 49, FOOT, 43, 46, f.meta, SUB, LEFT);
+        }
+        if let Some(item) = a.current() {
+            self.label(
+                item.verb(),
+                WIDTH - 325,
+                FOOT,
+                130,
+                46,
+                f.small,
+                TEXT,
+                RIGHT,
+            );
+            self.fill(WIDTH - 185, FOOT + 13, 26, 21, 5, CHIP);
+            self.label(
+                "\u{e751}",
+                WIDTH - 185,
+                FOOT + 13,
+                26,
+                21,
+                f.mini,
+                TEXT,
+                CENTER,
+            );
+        }
+        self.fill(WIDTH - 146, FOOT + 14, 1, 19, 0, EDGE);
+        self.label("Actions", WIDTH - 137, FOOT, 57, 46, f.small, SUB, CENTER);
+        self.key("Ctrl", WIDTH - 76, FOOT + 13, 32);
+        self.key("K", WIDTH - 40, FOOT + 13, 21);
+        self.border();
+    }
+    fn highlight(&self, a: &App, i: usize, y: i32) {
+        if i == a.selected || a.hover == Some(i) {
+            self.fill(
+                10,
+                y,
+                WIDTH - 20,
+                ROW - 1,
+                8,
+                if i == a.selected { SELECTED } else { HOVER },
+            );
+        }
+    }
+    fn border(&self) {
+        self.fill(0, 0, WIDTH, 1, 0, EDGE);
+        self.fill(0, HEIGHT - 1, WIDTH, 1, 0, EDGE);
+        self.fill(0, 0, 1, HEIGHT, 0, EDGE);
+        self.fill(WIDTH - 1, 0, 1, HEIGHT, 0, EDGE);
+    }
+    fn page(&self, a: &App) {
+        let f = self.f;
+        self.label("\u{e72b}", 17, 0, 31, 66, f.glyph, SUB, CENTER);
+        let keys = a.view == View::Hotkeys;
+        self.label(
+            if keys {
+                "Change Hotkey"
+            } else {
+                "Keyboard Shortcuts"
+            },
+            56,
+            0,
+            500,
+            65,
+            f.input,
+            TEXT,
+            LEFT,
+        );
+        self.key("Esc", WIDTH - 53, 22, 33);
+        self.label(
+            if keys {
+                "Choose a shortcut to show or hide Kite"
+            } else {
+                "Using Kite"
+            },
+            24,
+            66,
+            WIDTH - 48,
+            36,
+            f.small,
+            HINT,
+            LEFT,
+        );
+        if keys {
+            for (i, (key, _, _)) in KEYS.iter().enumerate() {
+                let y = TOP + ROW * i as i32;
+                self.highlight(a, i, y);
+                self.label(key, 26, y, 300, ROW, f.normal, TEXT, LEFT);
+                if a.key == Some(i) {
+                    self.label("Active", WIDTH - 114, y, 88, ROW, f.meta, ACCENT, RIGHT);
+                }
+            }
+            self.label(
+                "Press Enter to apply. Ctrl + Esc opens the Windows Start menu.",
+                26,
+                365,
+                WIDTH - 50,
+                32,
+                f.meta,
+                SUB,
+                LEFT,
+            );
+        } else {
+            for (i, (title, key)) in [
+                ("Show or hide Kite", a.key_label()),
+                (
+                    "Move through results and open a selection",
+                    "↑   ↓     Enter",
+                ),
+                ("Cycle filters or browse the selected folder", "Tab"),
+                ("Browse your home folder", r"~\"),
+                ("Pin or unpin the selected result", "Ctrl + P"),
+                ("Show actions", "Ctrl + K"),
+                ("Change the global hotkey", "Ctrl + ,"),
+            ]
+            .iter()
+            .enumerate()
+            {
+                let y = TOP + ROW * i as i32;
+                self.label(title, 24, y, 462, ROW, f.normal, TEXT, LEFT);
+                self.label(key, WIDTH - 211, y, 186, ROW, f.meta, SUB, RIGHT);
+            }
+        }
+        self.logo(a.logo, 20, FOOT + 12, 22);
+        self.label(
+            if a.notice.is_empty() {
+                "Kite"
+            } else {
+                &a.notice
+            },
+            50,
+            FOOT,
+            400,
+            46,
+            f.meta,
+            ACCENT,
+            LEFT,
+        );
+        self.label("Back", WIDTH - 121, FOOT, 54, 46, f.meta, TEXT, RIGHT);
+        self.key("Esc", WIDTH - 53, FOOT + 13, 33);
+        self.border();
+    }
+}

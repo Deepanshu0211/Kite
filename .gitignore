@@ -1,0 +1,10 @@
+/target/
+/benchmarks/local/
+*.exe
+*.pdb
+*.tmp
+*.bgra
+*.tsv
+.env
+.vs/
+.idea/

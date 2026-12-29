@@ -1,0 +1,797 @@
+use crate::{
+    native::*,
+    paint::{self, Canvas, ROWS},
+    *,
+};
+use kite::{
+    catalog::{self, Apps},
+    math,
+    search::{self, Item, Kind, Scope},
+    storage::{self, Prefs},
+};
+use std::{
+    collections::HashMap,
+    sync::mpsc::{self, Receiver, Sender},
+    thread,
+    time::{SystemTime, UNIX_EPOCH},
+};
+use windows_sys::Win32::UI::{
+    Controls::{EM_SETLIMITTEXT, EM_SETSEL},
+    Shell::{NIM_ADD, NIM_DELETE, NIM_MODIFY},
+};
+
+pub const DATA: u32 = WM_APP + 2;
+pub const OPEN: u32 = WM_APP + 3;
+pub const BLUR: u32 = WM_APP + 4;
+pub const CHANGE: u32 = WM_APP + 5;
+const TOAST: usize = 1;
+const RESCAN: usize = 2;
+
+#[derive(Clone, Copy, PartialEq, Default)]
+pub enum View {
+    #[default]
+    Main,
+    Hotkeys,
+    Help,
+}
+#[derive(Clone, Copy)]
+pub enum Action {
+    Open,
+    Pin,
+    Copy,
+    Web,
+    Help,
+    Hotkey,
+}
+impl Action {
+    pub fn label(self, item: Option<&Item>) -> &'static str {
+        match self {
+            Self::Open => item.map_or("Open", Item::verb),
+            Self::Pin => {
+                if item.is_some_and(|a| a.usage.pinned) {
+                    "Unpin"
+                } else {
+                    "Pin to Top"
+                }
+            }
+            Self::Copy => match item.map(|i| i.kind) {
+                Some(Kind::Folder | Kind::File)
+                    if item.is_some_and(|i| !i.target.starts_with("shell:")) =>
+                {
+                    "Copy Path"
+                }
+                Some(Kind::Url | Kind::Web) => "Copy URL",
+                _ => "Copy Name",
+            },
+            Self::Web => "Search Google",
+            Self::Help => "Keyboard Shortcuts",
+            Self::Hotkey => "Change Hotkey",
+        }
+    }
+    pub fn shortcut(self) -> &'static str {
+        match self {
+            Self::Open => "Enter",
+            Self::Pin => "Ctrl  P",
+            Self::Copy => "Ctrl  Shift  C",
+            Self::Web => "Ctrl  Enter",
+            Self::Help => "Ctrl  /",
+            Self::Hotkey => "Ctrl  ,",
+        }
+    }
+}
+enum Event {
+    Apps(Apps),
+    Icon(String, Option<Icon>),
+    Files(String, Result<Vec<Item>, String>),
+    Launched(Item, bool),
+}
+#[derive(Clone)]
+struct Mail {
+    tx: Sender<Event>,
+    hwnd: usize,
+}
+impl Mail {
+    fn post(&self, event: Event) {
+        if self.tx.send(event).is_ok() {
+            unsafe {
+                PostMessageW(self.hwnd as HWND, DATA, 0, 0);
+            }
+        }
+    }
+}
+
+pub struct App {
+    pub hwnd: HWND,
+    pub edit: HWND,
+    pub logo: HICON,
+    pub canvas: Canvas,
+    pub icons: HashMap<String, Option<Icon>>,
+    pub query: String,
+    pub scope: Scope,
+    pub view: View,
+    pub selected: usize,
+    pub start: usize,
+    pub rows: Vec<Item>,
+    pub notice: String,
+    pub menu: Option<usize>,
+    pub hover: Option<usize>,
+    pub key: Option<usize>,
+    pub folder: Option<String>,
+    pub file_status: String,
+    pub refreshing: bool,
+    source: Apps,
+    index: Vec<Item>,
+    files: Vec<Item>,
+    prefs: Prefs,
+    mail: Mail,
+    rx: Receiver<Event>,
+    icon_tx: Sender<String>,
+    refresh_notice: bool,
+    taskbar_created: u32,
+}
+
+impl App {
+    pub fn new(hwnd: HWND, edit: HWND, logo: HICON) -> Self {
+        let (tx, rx) = mpsc::channel();
+        let mail = Mail {
+            tx,
+            hwnd: hwnd as usize,
+        };
+        let (icon_tx, requests) = mpsc::channel::<String>();
+        let worker = mail.clone();
+        thread::spawn(move || {
+            let _apt = catalog::Apartment::init();
+            while let Ok(t) = requests.recv() {
+                let icon = Icon::load(&t);
+                worker.post(Event::Icon(t, icon));
+            }
+        });
+        let prefs = Prefs::load();
+        let source = storage::load_apps();
+        let index = search::catalog(&source, &prefs.history);
+        let key = [prefs.hotkey, 1, 2, 5]
+            .into_iter()
+            .find(|&i| i < KEYS.len() && register(hwnd, i));
+        let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
+        let mut app = Self {
+            hwnd,
+            edit,
+            logo,
+            canvas: Canvas::new(1.0),
+            icons: HashMap::new(),
+            query: String::new(),
+            view: View::Main,
+            scope: Scope::All,
+            selected: 0,
+            start: 0,
+            rows: vec![],
+            notice: String::new(),
+            menu: None,
+            hover: None,
+            key,
+            folder: None,
+            file_status: String::new(),
+            refreshing: false,
+            source,
+            index,
+            files: vec![],
+            prefs,
+            mail,
+            rx,
+            icon_tx,
+            refresh_notice: false,
+            taskbar_created,
+        };
+        unsafe {
+            SendMessageW(edit, EM_SETLIMITTEXT, 1024, 0);
+            SetTimer(hwnd, RESCAN, 15 * 60 * 1000, None);
+        }
+        app.notify(NIM_ADD);
+        app.refresh(false);
+        app
+    }
+    pub fn key_label(&self) -> &'static str {
+        self.key.map(|i| KEYS[i].0).unwrap_or("No hotkey")
+    }
+    fn notify(&self, op: u32) {
+        tray(self.hwnd, self.logo, op, self.key_label());
+    }
+    fn refresh(&mut self, manual: bool) {
+        self.refresh_notice |= manual;
+        if manual {
+            self.toast("Refreshing applications…");
+        }
+        if self.refreshing {
+            return;
+        }
+        self.refreshing = true;
+        let mail = self.mail.clone();
+        thread::spawn(move || {
+            let apps = catalog::discover();
+            if !apps.is_empty() {
+                storage::save_apps(&apps);
+            }
+            mail.post(Event::Apps(apps));
+        });
+    }
+    fn receive(&mut self) {
+        while let Ok(event) = self.rx.try_recv() {
+            match event {
+                Event::Apps(apps) => {
+                    self.refreshing = false;
+                    if !apps.is_empty() {
+                        self.source = apps;
+                        self.index = search::catalog(&self.source, &self.prefs.history);
+                        if self.refresh_notice {
+                            self.toast(&format!("{} applications found", self.source.len()));
+                        }
+                    } else {
+                        self.toast("Couldn’t refresh applications");
+                    }
+                    self.refresh_notice = false;
+                    if self.view == View::Main && self.folder.is_none() {
+                        self.search(true);
+                    }
+                }
+                Event::Icon(target, icon) => {
+                    self.icons.insert(target, icon);
+                }
+                Event::Files(path, files) if self.folder.as_ref() == Some(&path) => {
+                    match files {
+                        Ok(items) => {
+                            self.files = items;
+                            self.file_status.clear();
+                        }
+                        Err(e) => {
+                            self.files.clear();
+                            self.file_status = e;
+                        }
+                    }
+                    self.search(false);
+                }
+                Event::Files(_, _) => {}
+                Event::Launched(item, true) => {
+                    if self.index.iter().any(|a| a.target == item.target) && item.pinnable() {
+                        let usage = self.prefs.history.entry(item.target.clone()).or_default();
+                        usage.count = usage.count.saturating_add(1);
+                        usage.last = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_millis() as u64;
+                        if let Some(a) = self.index.iter_mut().find(|a| a.target == item.target) {
+                            a.usage = usage.clone();
+                        }
+                        self.save();
+                    }
+                }
+                Event::Launched(item, false) => {
+                    self.show();
+                    self.toast(&format!("Couldn’t open {}", item.name));
+                }
+            }
+        }
+        self.invalidate();
+    }
+    fn save(&mut self) {
+        if self.prefs.save().is_err() {
+            self.toast("Couldn’t save preferences");
+        }
+    }
+    fn toast(&mut self, s: &str) {
+        self.notice = s.into();
+        unsafe {
+            SetTimer(self.hwnd, TOAST, 2600, None);
+        }
+        self.invalidate();
+    }
+    pub fn invalidate(&self) {
+        unsafe {
+            InvalidateRect(self.hwnd, null(), 0);
+        }
+    }
+    pub fn visible(&self) -> bool {
+        unsafe { IsWindowVisible(self.hwnd) != 0 }
+    }
+    pub fn show(&mut self) {
+        let (scale, x, y) = position(paint::WIDTH, paint::HEIGHT);
+        if self.canvas.scale != scale {
+            self.canvas = Canvas::new(scale);
+        }
+        let c = &self.canvas;
+        unsafe {
+            let mut current = RECT::default();
+            GetWindowRect(self.hwnd, &mut current);
+            if current.left != x
+                || current.top != y
+                || current.right != x + c.px(paint::WIDTH)
+                || current.bottom != y + c.px(paint::HEIGHT)
+            {
+                SetWindowPos(
+                    self.hwnd,
+                    HWND_TOPMOST,
+                    x,
+                    y,
+                    c.px(paint::WIDTH),
+                    c.px(paint::HEIGHT),
+                    SWP_NOACTIVATE,
+                );
+                SendMessageW(self.edit, WM_SETFONT, c.input as usize, 0);
+                SetWindowPos(
+                    self.edit,
+                    null_mut(),
+                    c.px(54),
+                    c.px(19),
+                    c.px(paint::WIDTH - 164),
+                    c.px(29),
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+            }
+        }
+        self.notice.clear();
+        self.scope = Scope::All;
+        self.set_query("");
+        if self.key.is_none() {
+            self.toast("Hotkey unavailable. Press Ctrl + ,");
+        }
+        unsafe {
+            ShowWindow(self.hwnd, SW_SHOW);
+            SetForegroundWindow(self.hwnd);
+            SetFocus(self.edit);
+        }
+    }
+    fn hide(&mut self) {
+        unsafe {
+            ShowWindow(self.hwnd, SW_HIDE);
+        }
+        self.menu = None;
+        self.hover = None;
+        self.files.clear();
+        self.folder = None;
+    }
+    fn toggle(&mut self) {
+        if self.visible() && unsafe { GetForegroundWindow() == self.hwnd } {
+            self.hide();
+        } else {
+            self.show();
+        }
+    }
+    fn set_query(&mut self, q: &str) {
+        self.view = View::Main;
+        self.query = q.into();
+        unsafe {
+            if GetWindowLongW(self.edit, GWL_STYLE) as u32 & WS_VISIBLE == 0 {
+                ShowWindow(self.edit, SW_SHOW);
+            }
+            if !q.is_empty() || GetWindowTextLengthW(self.edit) != 0 {
+                SetWindowTextW(self.edit, wide(q).as_ptr());
+            }
+            SendMessageW(self.edit, EM_SETSEL, q.encode_utf16().count(), -1);
+            if self.visible() {
+                SetFocus(self.edit);
+            }
+        }
+        self.search(false);
+    }
+    fn page(&mut self, view: View) {
+        self.menu = None;
+        self.hover = None;
+        self.view = view;
+        self.selected = if view == View::Hotkeys {
+            self.key.unwrap_or(0)
+        } else {
+            0
+        };
+        self.start = 0;
+        unsafe {
+            if view == View::Main {
+                ShowWindow(self.edit, SW_SHOW);
+                SetFocus(self.edit);
+                self.search(false);
+            } else {
+                SetFocus(self.hwnd);
+                ShowWindow(self.edit, SW_HIDE);
+            }
+        }
+        self.invalidate();
+    }
+    fn search(&mut self, keep: bool) {
+        let old = if keep && self.selected != 0 {
+            self.current().map(|i| i.target.clone())
+        } else {
+            None
+        };
+        let q = self.query.trim();
+        self.rows.clear();
+        if let Some((path, tail)) = storage::split_path(self.query.trim_start()) {
+            if self.folder.as_ref() != Some(&path) {
+                self.folder = Some(path.clone());
+                self.files.clear();
+                self.file_status = "Reading folder…".into();
+                let mail = self.mail.clone();
+                thread::spawn(move || {
+                    let result =
+                        storage::list_files(&path).map_err(|_| "Can’t read this folder".into());
+                    mail.post(Event::Files(path, result));
+                });
+            }
+            for i in search::rank(&self.files, &tail, Scope::All) {
+                self.rows.push(self.files[i].clone());
+            }
+        } else {
+            self.folder = None;
+            self.files.clear();
+            if self.scope != Scope::Apps
+                && let Some(answer) = math::evaluate(q)
+            {
+                self.rows
+                    .push(Item::new(&answer, &answer, Kind::Answer, ""));
+            }
+            for i in search::rank(&self.index, q, self.scope) {
+                self.rows.push(self.index[i].clone());
+            }
+            if self.scope == Scope::All && !q.is_empty() {
+                let web = search::web(q);
+                if web.kind == Kind::Url {
+                    self.rows.insert(0, web);
+                } else {
+                    self.rows.push(web);
+                }
+            }
+        }
+        self.selected = old
+            .as_ref()
+            .and_then(|t| self.rows.iter().position(|a| &a.target == t))
+            .unwrap_or(0);
+        if !keep {
+            self.start = 0;
+            self.menu = None;
+        }
+        self.hover = None;
+        self.reveal();
+    }
+    fn reveal(&mut self) {
+        self.start = self
+            .start
+            .min(self.selected)
+            .min(self.rows.len().saturating_sub(ROWS));
+        if self.selected >= self.start + ROWS {
+            self.start = self.selected + 1 - ROWS;
+        }
+        for item in self.rows.iter().skip(self.start).take(ROWS) {
+            if item.kind == Kind::App && !self.icons.contains_key(&item.target) {
+                self.icons.insert(item.target.clone(), None);
+                let _ = self.icon_tx.send(item.target.clone());
+            }
+        }
+        self.invalidate();
+    }
+    pub fn current(&self) -> Option<&Item> {
+        self.rows.get(self.selected)
+    }
+    pub fn actions(&self) -> Vec<Action> {
+        let mut actions = vec![];
+        if let Some(i) = self.current() {
+            actions.push(Action::Open);
+            if self.folder.is_none() && i.pinnable() {
+                actions.push(Action::Pin);
+            }
+            if i.kind != Kind::Answer {
+                actions.push(Action::Copy);
+            }
+            if self.folder.is_none()
+                && !self.query.trim().is_empty()
+                && !matches!(i.kind, Kind::Web | Kind::Url)
+            {
+                actions.push(Action::Web);
+            }
+        }
+        actions.extend([Action::Help, Action::Hotkey]);
+        actions
+    }
+    fn act(&mut self, a: Action) {
+        self.menu = None;
+        self.invalidate();
+        let item = self.current().cloned();
+        match a {
+            Action::Hotkey => self.page(View::Hotkeys),
+            Action::Help => self.page(View::Help),
+            Action::Web if self.folder.is_none() && !self.query.trim().is_empty() => {
+                self.run(search::web(&self.query))
+            }
+            Action::Pin if self.folder.is_none() => {
+                let Some(i) = item.filter(Item::pinnable) else {
+                    return;
+                };
+                let u = self.prefs.history.entry(i.target.clone()).or_default();
+                u.pinned = !u.pinned;
+                let pinned = u.pinned;
+                if let Some(found) = self.index.iter_mut().find(|a| a.target == i.target) {
+                    found.usage = u.clone();
+                }
+                self.save();
+                self.search(true);
+                self.toast(if pinned { "Pinned to top" } else { "Unpinned" });
+            }
+            Action::Copy => {
+                let Some(i) = item else { return };
+                let s = if matches!(i.kind, Kind::File | Kind::Url | Kind::Web)
+                    || (i.kind == Kind::Folder && !i.target.starts_with("shell:"))
+                {
+                    &i.target
+                } else {
+                    &i.name
+                };
+                if copy(self.hwnd, s) {
+                    self.toast("Copied to clipboard");
+                } else {
+                    self.toast("Clipboard unavailable");
+                }
+            }
+            Action::Open => {
+                if let Some(i) = item {
+                    self.run(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    fn run(&mut self, item: Item) {
+        match item.target.as_str() {
+            ":refresh" => self.refresh(true),
+            ":browse" => self.set_query(r"~\"),
+            ":help" => self.page(View::Help),
+            ":hotkey" => self.page(View::Hotkeys),
+            ":quit" => unsafe { PostQuitMessage(0) },
+            _ if item.kind == Kind::Answer => {
+                if copy(self.hwnd, &item.target) {
+                    self.hide();
+                } else {
+                    self.toast("Clipboard unavailable");
+                }
+            }
+            _ => {
+                self.hide();
+                let mail = self.mail.clone();
+                thread::spawn(move || {
+                    let ok = launch(&item.target);
+                    mail.post(Event::Launched(item, ok));
+                });
+            }
+        }
+    }
+    fn activate(&mut self) {
+        if let Some(n) = self.menu {
+            if let Some(&action) = self.actions().get(n) {
+                self.act(action);
+            }
+            return;
+        }
+        match self.view {
+            View::Main => self.act(Action::Open),
+            View::Help => self.page(View::Main),
+            View::Hotkeys => {
+                let next = self.selected;
+                if self.key != Some(next) {
+                    if !register(self.hwnd, next) {
+                        self.toast("That hotkey is already in use");
+                        return;
+                    }
+                    if let Some(old) = self.key {
+                        unregister(self.hwnd, old);
+                    }
+                    self.key = Some(next);
+                    self.prefs.hotkey = next;
+                    self.save();
+                    self.notify(NIM_MODIFY);
+                }
+                self.page(View::Main);
+                self.toast(&format!("Hotkey set to {}", self.key_label()));
+            }
+        }
+    }
+    fn move_by(&mut self, delta: isize, wrap: bool) {
+        fn step(i: usize, delta: isize, n: usize, wrap: bool) -> usize {
+            if n == 0 {
+                return 0;
+            }
+            let next = i as isize + delta;
+            if wrap {
+                next.rem_euclid(n as isize) as usize
+            } else {
+                next.clamp(0, n as isize - 1) as usize
+            }
+        }
+        self.hover = None;
+        if let Some(m) = self.menu {
+            self.menu = Some(step(m, delta, self.actions().len(), wrap));
+        } else if self.view == View::Main {
+            self.selected = step(self.selected, delta, self.rows.len(), wrap);
+            self.reveal();
+        } else if self.view == View::Hotkeys {
+            self.selected = step(self.selected, delta, KEYS.len(), wrap);
+        }
+        self.invalidate();
+    }
+    fn tab(&mut self) {
+        if self.view != View::Main {
+            return;
+        }
+        if self.folder.is_some() {
+            if let Some(i) = self.current().filter(|i| i.kind == Kind::Folder) {
+                self.set_query(&format!("{}\\", i.target));
+            }
+        } else {
+            self.scope = self.scope.next();
+            self.search(false);
+        }
+    }
+    fn actions_toggle(&mut self) {
+        self.menu = if self.menu.is_some() { None } else { Some(0) };
+        self.invalidate();
+    }
+    pub fn keypress(&mut self, vk: u16) -> bool {
+        let ctrl = key_down(VK_CONTROL);
+        let shift = key_down(VK_SHIFT);
+        if vk == VK_ESCAPE {
+            if self.menu.take().is_some() {
+                self.invalidate();
+            } else if self.view != View::Main {
+                self.page(View::Main);
+            } else {
+                self.hide();
+            }
+            return true;
+        }
+        match vk {
+            VK_UP => self.move_by(-1, true),
+            VK_DOWN => self.move_by(1, true),
+            VK_PRIOR => self.move_by(-(ROWS as isize), false),
+            VK_NEXT => self.move_by(ROWS as isize, false),
+            VK_RETURN if ctrl && self.view == View::Main => self.act(Action::Web),
+            VK_RETURN => self.activate(),
+            VK_TAB => self.tab(),
+            VK_OEM_COMMA if ctrl => self.page(View::Hotkeys),
+            VK_OEM_2 if ctrl => self.page(View::Help),
+            _ if self.view != View::Main => return false,
+            0x4b if ctrl => self.actions_toggle(),
+            0x50 if ctrl => self.act(Action::Pin),
+            0x43 if ctrl && shift => self.act(Action::Copy),
+            0x41 if ctrl => unsafe {
+                SendMessageW(self.edit, EM_SETSEL, 0, -1);
+            },
+            VK_BACK if ctrl => {
+                self.set_query("");
+            }
+            _ => return false,
+        }
+        true
+    }
+    fn mouse(&mut self, msg: u32, lp: isize) {
+        let x = ((lp as i16) as f32 / self.canvas.scale) as i32;
+        let y = (((lp >> 16) as i16) as f32 / self.canvas.scale) as i32;
+        let click = msg == WM_LBUTTONUP || msg == WM_RBUTTONUP;
+        if self.menu.is_some() {
+            let n = self.actions().len();
+            let top = paint::TOP;
+            let on = (10..paint::WIDTH - 10).contains(&x)
+                && (top..top + n as i32 * paint::ROW).contains(&y);
+            if on {
+                self.menu = Some(((y - top) / paint::ROW) as usize);
+                if click {
+                    self.activate();
+                }
+            } else if click {
+                self.menu = None;
+            }
+            self.invalidate();
+            return;
+        }
+        if self.view != View::Main && click && !(65..paint::FOOT).contains(&y) {
+            self.page(View::Main);
+            return;
+        }
+        if self.view == View::Help {
+            return;
+        }
+        let idx = self.start + ((y - paint::TOP).max(0) / paint::ROW) as usize;
+        let len = if self.view == View::Hotkeys {
+            KEYS.len()
+        } else {
+            self.rows.len()
+        };
+        let hit = (paint::TOP..paint::TOP + paint::ROW * ROWS as i32).contains(&y) && idx < len;
+        if click {
+            if hit {
+                self.selected = idx;
+                if msg == WM_RBUTTONUP && self.view == View::Main {
+                    self.actions_toggle();
+                } else {
+                    self.activate();
+                }
+            } else if y < 65 && x >= paint::WIDTH - 112 {
+                self.tab();
+            } else if y < 65 {
+                unsafe {
+                    SetFocus(self.edit);
+                }
+            } else if y >= paint::FOOT {
+                if x > paint::WIDTH - 154 {
+                    self.actions_toggle();
+                } else if x > paint::WIDTH - 322 {
+                    self.activate();
+                } else if x < 200 {
+                    self.page(View::Help);
+                }
+            }
+        } else {
+            let next = if hit { Some(idx) } else { None };
+            if self.hover != next {
+                self.hover = next;
+                self.invalidate();
+            }
+        }
+    }
+    pub fn event(&mut self, msg: u32, wp: usize, lp: isize) -> bool {
+        match msg {
+            WM_HOTKEY => self.toggle(),
+            OPEN => self.show(),
+            BLUR => {
+                if self.visible() && unsafe { GetForegroundWindow() != self.hwnd } {
+                    self.hide();
+                }
+            }
+            CHANGE => {
+                let q = text(self.edit);
+                if q != self.query && self.view == View::Main {
+                    self.query = q;
+                    self.notice.clear();
+                    self.search(false);
+                }
+            }
+            DATA => self.receive(),
+            WM_PAINT => self.canvas.paint(self),
+            WM_TIMER if wp == TOAST => {
+                self.notice.clear();
+                unsafe {
+                    KillTimer(self.hwnd, TOAST);
+                }
+                self.invalidate();
+            }
+            WM_TIMER if wp == RESCAN => self.refresh(false),
+            WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP => self.mouse(msg, lp),
+            WM_MOUSEWHEEL => {
+                let amount = (wp >> 16) as i16;
+                self.move_by(if amount > 0 { -1 } else { 1 }, false);
+            }
+            WM_CLOSE => self.hide(),
+            TRAY_MSG => match lp as u32 {
+                WM_LBUTTONUP => self.show(),
+                WM_RBUTTONUP => match tray_menu(self.hwnd, self.key_label()) {
+                    1 => self.show(),
+                    2 => {
+                        self.show();
+                        self.page(View::Hotkeys);
+                    }
+                    3 => {
+                        self.show();
+                        self.refresh(true);
+                    }
+                    4 => unsafe { PostQuitMessage(0) },
+                    _ => {}
+                },
+                _ => {}
+            },
+            m if m == self.taskbar_created && m != 0 => self.notify(NIM_ADD),
+            _ => return false,
+        }
+        true
+    }
+}
+impl Drop for App {
+    fn drop(&mut self) {
+        if let Some(i) = self.key {
+            unregister(self.hwnd, i);
+        }
+        self.notify(NIM_DELETE);
+    }
+}
