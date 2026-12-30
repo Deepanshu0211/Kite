@@ -96,7 +96,8 @@ input[type=range]{width:100%;margin:.75em 0 .15em;height:2em;accent-color:var(--
 .ticks{font-size:var(--small)}
 .ticks button[aria-pressed=true]{font-weight:750}
 .result{margin-top:auto;padding-top:clamp(75px,9vw,175px);display:flex;align-items:flex-end;justify-content:space-between;gap:1em}
-#figure{font-size:min(16.8vw,300px);line-height:.82;letter-spacing:-.045em;font-weight:735;white-space:nowrap}
+#figure{font-size:min(16.8vw,300px);line-height:.82;letter-spacing:-.045em;font-weight:735;white-space:nowrap;font-variant-numeric:tabular-nums}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #figure.long{font-size:min(11vw,190px)}
 #figure small{font-size:.23em;letter-spacing:-.03em}
 .result p{max-width:30ch;margin-bottom:.8em}

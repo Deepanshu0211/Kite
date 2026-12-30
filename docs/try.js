@@ -193,23 +193,59 @@ const captions={
   exe_bytes:['KiB',()=> 'Size of the portable Windows executable. The download contains the launcher and its icons.'],
   private_bytes:['MiB',()=> 'Private memory five seconds after launching Kite in the tray with fresh preferences.']
 }
+const figure=get('figure'), digits=get('digits'), unitLabel=get('unit')
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let counterFrame, previousMetric, shown
+
+function showFigure(value,unit,key){
+  cancelAnimationFrame(counterFrame)
+  const changed=previousMetric!==key
+  const missing=value===undefined
+  const target=missing?null:Number(value.replaceAll(',',''))
+  const from=changed||shown==null?0:shown
+  const entrance=changed||missing||shown==null
+  const animated=previousMetric!==undefined&&!reducedMotion.matches
+  previousMetric=key
+  figure.classList.toggle('long',!missing&&value.length>=7)
+  unitLabel.textContent=missing?'':' '+unit
+  // Announce only the final measurement, never the intermediate frames.
+  get('measurement').textContent=missing?'No measurement':value+' '+unit
+  if(entrance){
+    figure.getAnimations().forEach(a=>a.cancel())
+    if(animated)figure.animate(
+      [{opacity:.15,transform:'translateY(.055em)'},{opacity:1,transform:'translateY(0)'}],
+      {duration:260,easing:'cubic-bezier(.2,.7,.2,1)'}
+    )
+  }
+  if(!animated||missing||from===target){
+    shown=target
+    digits.textContent=value??'–'
+    return
+  }
+  const places=value.split('.')[1]?.length??0
+  const format=new Intl.NumberFormat('en-US',{minimumFractionDigits:places,maximumFractionDigits:places})
+  const start=performance.now()
+  function draw(now){
+    const t=Math.max(0,Math.min(1,(now-start)/420))
+    shown=from+(target-from)*(1-(1-t)**3)
+    digits.textContent=t===1?value:format.format(shown)
+    if(t<1)counterFrame=requestAnimationFrame(draw)
+  }
+  draw(start)
+}
 function updateMetric(){
   const row=releases[Number(slider.value)]
   const key=metric.value
   get('version').textContent='v'+row.version
   slider.setAttribute('aria-valuetext','Version '+row.version)
   const [unit,label]=captions[key]
-  const suffix=document.createElement('small')
-  suffix.textContent=' '+unit
   const measured=Object.hasOwn(row,key)
-  get('figure').classList.toggle('long',measured&&row[key].length>=7)
+  showFigure(row[key],unit,key)
   if(measured){
-    get('figure').replaceChildren(row[key],suffix)
     const context=['typing','reopen','command','first_frame'].includes(key)?row.ui:row.desktop
     const extra=row.locked?.[key]?' The locked run took '+row.locked[key]+' '+unit+'.':''
     get('method').textContent=label(row)+(key==='exe_bytes'?'':context==='locked'?' Windows 11, locked session.':' Windows 11, interactive session.')+extra
   }else{
-    get('figure').textContent='–'
     const first=releases.find(r=>Object.hasOwn(r,key))
     get('method').textContent='No measurement for this release. Choose v'+first.version+' or later.'
   }
@@ -225,6 +261,12 @@ releases.forEach((row,n)=>{
 })
 slider.addEventListener('input',updateMetric)
 metric.addEventListener('change',updateMetric)
+reducedMotion.addEventListener('change',()=>{
+  if(reducedMotion.matches){
+    figure.getAnimations().forEach(a=>a.cancel())
+    updateMetric()
+  }
+})
 updateMetric()
 
 if('IntersectionObserver' in window && matchMedia('(prefers-reduced-motion: no-preference)').matches){

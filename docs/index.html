@@ -137,7 +137,8 @@
       <div class="ticks"></div>
     </div>
     <div class="result">
-      <output id="figure" aria-live="polite" for="metric release"></output>
+      <span id="figure" aria-hidden="true"><span id="digits"></span><small id="unit"></small></span>
+      <output id="measurement" class="visually-hidden" aria-live="polite" aria-atomic="true" for="metric release"></output>
       <div><p id="method"></p><a href="https://github.com/Deepanshu0211/Kite/blob/main/benchmarks/README.md">All metrics and raw samples ↗</a></div>
     </div>
   </section>
@@ -149,6 +150,7 @@
     <div><h3>What happens to Start?</h3><p>Tap Windows to open Kite. Win+E still opens Explorer, and Ctrl+Esc opens Start. Change the launcher key in Settings or quit Kite to restore the default behavior.</p></div>
     <div><h3>What does Kite remember?</h3><p>Kite counts apps you launch through it. Pins come first, then the most opened apps. Turn off Learn from launches in Search settings to stop learning. Clipboard history is opt-in and clears on quit. Snippets are saved locally in plain text.</p></div>
     <div><h3>Can it replace Raycast?</h3><p>For launching apps, finding files, switching windows and reusing text, yes. If you rely on extensions or window layouts, check the <a href="https://github.com/Deepanshu0211/Kite/blob/main/ROADMAP.md">roadmap ↗</a> first.</p></div>
+    <div><h3>Does it run on Linux?</h3><p>Try the <a href="https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.1-linux.1">Linux preview ↗</a> for x86-64. It includes app search, pins, aliases, quicklinks and snippets. Choose a shortcut in your desktop settings. The benchmarks above cover Windows.</p></div>
     <div><h3>How do I install it?</h3><p>Check the unsigned download against the <a href="https://github.com/Deepanshu0211/Kite/releases/latest">release checksum ↗</a>. Put Kite.exe in a permanent folder and run it. To remove it, turn off Start at sign-in, quit from the tray and delete the executable. Preferences live in %LOCALAPPDATA%\Kite.</p></div>
   </section>
 </main>
