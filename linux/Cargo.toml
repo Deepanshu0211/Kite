@@ -1,0 +1,21 @@
+[package]
+name = "kite-linux"
+version = "0.5.1-linux.1"
+description = "Kite keyboard launcher for Linux"
+edition = "2024"
+default-run = "kite"
+repository = "https://github.com/Deepanshu0211/Kite"
+publish = false
+
+[[bin]]
+name = "kite"
+path = "src/main.rs"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.10.3", features = ["v4_8"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kite
+Comment=Launch applications and search quicklinks from the keyboard
+Exec=kite
+Icon=io.github.Deepanshu0211.Kite
+Terminal=false
+Categories=Utility;
+Keywords=Launcher;Search;Keyboard;

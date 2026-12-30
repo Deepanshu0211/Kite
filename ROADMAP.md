@@ -1,5 +1,11 @@
 # Feature gaps and roadmap
 
+## Linux preview 1
+
+The [Linux build](linux/README.md) supports desktop apps, most-used ordering, pins, aliases, quicklinks, snippets, calculations and settings. [Tests and results](benchmarks/linux/README.md) cover Debian x86-64 under X11.
+
+Next priorities for Linux are native Wayland and hardware testing, indexed files, optional clipboard history, window switching, direct app hotkeys and a tray menu.
+
 ## Delivered in 0.5.1
 
 - [x] **Most-used apps** below pins when opening Kite. Counts stay on this PC and ties favor the most recent launch.

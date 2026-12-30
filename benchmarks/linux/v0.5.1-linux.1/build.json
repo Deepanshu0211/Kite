@@ -1,0 +1,24 @@
+{
+  "version": "0.5.1-linux.1",
+  "os": "Debian 12 amd64, Linux 6.1.0-50, GTK 4.8",
+  "environment": "QEMU 11.2 TCG, 2 virtual CPUs, Xvfb, Cairo",
+  "rust": "1.98.1",
+  "executable": {
+    "bytes": 635472,
+    "sha256": "9b90bbaf3a13b7c444dacd61d597fd7f9dabac5bc09e55079d7583c36973ae2a"
+  },
+  "assets": {
+    "kite-linux-amd64.deb": {
+      "bytes": 315352,
+      "sha256": "89f3cc9e84658126780e79966e22929f36c95559f84697d9113c0130762154d9"
+    },
+    "kite-linux-x86_64.tar.gz": {
+      "bytes": 314518,
+      "sha256": "ba068a678ad32cefa69e6b67d9aedfee5d1e153951085c489d601eb16043fe51"
+    },
+    "SHA256SUMS.txt": {
+      "bytes": 178,
+      "sha256": "e98f05a73d34e480690a527d85dca4e574b1211c66507816d463b7817a28ef8c"
+    }
+  }
+}

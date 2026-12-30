@@ -8,6 +8,8 @@ Kite is a native Rust launcher for Windows 11. It is a lightweight **replacement
 
 **v0.5.1** · 705 KiB · Portable Windows x64 executable · No account required
 
+**[Try the Linux x86-64 preview](https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.1-linux.1)** · [Install and configure](linux/README.md) · [Linux test results](benchmarks/linux/README.md)
+
 [![Kite showing indexed files, sample clipboard history and global shortcut recording](docs/demo.gif)](https://deepanshu0211.github.io/Kite/#demo)
 
 **New in 0.5.1** · Open Kite with an empty search to see pins first, followed by the apps you launch most through Kite. The more recently opened app wins a tie. Search is faster and automatic refreshes can skip rebuilding an unchanged catalog.
@@ -84,6 +86,15 @@ The v0.4.0 UI figures above come from an unlocked rerun. Search, discovery and m
 **v0.5.1 ran while locked.** Its drawing figures exclude foreground delivery. Compare those with the locked v0.4.0 run in the full results.
 
 File timings exclude the typing delay. Drawing ends at the GDI flush. Desktop load and app catalogs vary between runs. [All percentiles and raw timings](benchmarks/README.md) · [Download CSV](benchmarks/history.csv)
+
+### Linux preview benchmarks
+
+Synthetic in-memory ranking under QEMU software emulation on Debian x86-64. These timings are separate from native Windows results. [Linux tests, environment and builds](https://github.com/Deepanshu0211/Kite/blob/main/benchmarks/linux/README.md)
+
+| Release | Entries | Median | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| [v0.5.1-linux.1](https://github.com/Deepanshu0211/Kite/blob/main/benchmarks/linux/v0.5.1-linux.1/ranking.csv) | 256 | 19.9 µs | 35.0 µs | 124.0 µs |
+| [v0.5.1-linux.1](https://github.com/Deepanshu0211/Kite/blob/main/benchmarks/linux/v0.5.1-linux.1/ranking.csv) | 10,000 | 1.379 ms | 3.213 ms | 4.303 ms |
 <!-- kite-performance:end -->
 
 ### Keyboard reference

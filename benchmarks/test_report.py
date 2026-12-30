@@ -11,6 +11,22 @@ import report
 
 
 class HistoryTests(unittest.TestCase):
+    def test_linux_preview_is_separate(self):
+        linux = report.linux_history()
+        tag = "v0.5.1-linux.1"
+        self.assertEqual(linux[tag]["times"][256], (19900, 35000, 124000))
+        self.assertEqual(linux[tag]["times"][10000], (1378700, 3212600, 4302900))
+        self.assertIn(tag, report.linux_summary())
+        self.assertNotIn(tag, report.site_data(report.history()))
+        self.assertIn(tag, report.release_text("Release notes", report.history()))
+        with tempfile.TemporaryDirectory() as work:
+            base = Path(work)
+            shutil.copytree(report.BASE/"linux"/tag, base/"linux"/tag)
+            csv_path = base/"linux"/tag/"ranking.csv"
+            csv_path.write_bytes(csv_path.read_bytes().splitlines(keepends=True)[0])
+            with patch.object(report, "BASE", base), self.assertRaises(ValueError):
+                report.linux_history()
+
     def test_percentiles_and_incomplete_data(self):
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "inputs.csv"

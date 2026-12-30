@@ -1,8 +1,7 @@
 //! Immutable search keys and bounded top-k retrieval. Searching performs no I/O.
-use crate::{
-    catalog::Apps,
-    shortcuts::{Binding, Bindings},
-};
+#[cfg(windows)]
+use crate::catalog::Apps;
+use crate::shortcuts::{Binding, Bindings};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -145,6 +144,7 @@ impl Item {
             default_rank,
         }
     }
+    #[cfg(windows)]
     pub(crate) fn normalized_name(&self) -> &str {
         &self.key
     }
@@ -252,6 +252,7 @@ impl Item {
     }
 }
 
+#[cfg(windows)]
 pub fn catalog(apps: &Apps, history: &History) -> Vec<Item> {
     let mut all = Vec::with_capacity(apps.len() + 32);
     for (name, target) in apps {
@@ -387,6 +388,7 @@ pub fn attach_bindings(items: &mut [Item], bindings: &Bindings) {
     }
 }
 
+#[cfg(windows)]
 #[test]
 fn custom_alias_beats_pinned_exact_name_and_respects_scope() {
     let mut items = catalog(&vec![("Seek".into(), "test".into())], &History::new());
@@ -489,6 +491,7 @@ pub fn web(query: &str, provider: usize) -> Item {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
     #[test]
     fn query_types() {
         let apps = vec![
@@ -512,6 +515,7 @@ mod tests {
         assert!(rank(&items, "downloads", Scope::Apps).is_empty());
         assert!(rank(&items, "chrome", Scope::Tools).is_empty());
     }
+    #[cfg(windows)]
     #[test]
     fn home_respects_pins_frequency_recency_and_exact_matches() {
         let apps = vec![
@@ -573,6 +577,7 @@ mod tests {
         assert_eq!(&top("  ", Scope::Apps)[..3], ["editor", "backup", "zen"]);
         assert_eq!(top("Zen", Scope::All)[0], "zen");
     }
+    #[cfg(windows)]
     #[test]
     fn mask_matches_unfiltered_scoring() {
         let mut items = catalog(

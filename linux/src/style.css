@@ -1,0 +1,22 @@
+window.kite {background: #171719; color: #f6f6f8; border: 1px solid #39393e; border-radius: 15px;}
+.kite .body {padding: 12px;}
+.kite .bar {padding: 8px 9px 13px;}
+.kite entry {background: #242429; color: #f4f4f6; border: 1px solid #414146; border-radius: 9px; padding: 6px 11px;}
+.kite entry.query {background: none; font-size: 19px; padding: 0; border: 0; outline: 0; box-shadow: none; caret-color: #ff866e;}
+.kite entry placeholder,.kite .muted {color: #b5b5bf;}
+.kite .caption {font-size: 12px; font-weight: 600; padding: 5px 12px; color: #b5b5bf;}
+.kite .key {font-size: 12px; color: #c9c9d1; border-radius: 5px; background: #333339; padding: 3px 7px;}
+.kite button {background: #2b2b30; color: #f2f2f5; border: 0; text-shadow: none; box-shadow: none; padding: 8px 13px; border-radius: 8px;}
+.kite button:hover {background: #39393e;}
+.kite button.result {background: transparent; padding: 0 12px; min-height: 45px; font-size: 15px; font-weight: normal;}
+.kite button.result:hover {background: #242428;}
+.kite button.result.selected {background: #333338;}
+.kite .result .muted {font-size: 12px;}
+.kite .status {padding: 11px 8px 0; font-size: 12px; border-top: 1px solid #2b2b30;}
+.kite .coral {color: #ff9078;}
+.kite .title {font-size: 22px; font-weight: 700;}
+.kite .form {padding: 24px;}
+.kite button.primary, .kite switch:checked {background: #ff9078; color: #1c1616;}
+.kite button.primary:hover {background: #ffa18c;}
+.kite .error {color: #ff9c8e;}
+.kite .status button {padding: 3px 8px; min-height: 22px; font-size: 12px;}
