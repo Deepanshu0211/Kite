@@ -4,11 +4,11 @@
 
 Kite is a native Rust launcher for Windows 11. It is a lightweight **replacement for Raycast, Flow Launcher, PowerToys Run and Command Palette** for opening apps, finding files, reusing copied text, running commands and doing quick calculations.
 
-**[Download Kite.exe for Windows x64](https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe)** · [Release notes](https://github.com/Deepanshu0211/Kite/releases/latest) · [Benchmarks](benchmarks/README.md) · [Feature gaps](ROADMAP.md)
+**[Download Kite.exe for Windows x64](https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe)** · **[Try the interactive demo](https://deepanshu0211.github.io/Kite/)** · [Release notes](https://github.com/Deepanshu0211/Kite/releases/latest) · [Benchmarks](benchmarks/README.md) · [Feature gaps](ROADMAP.md)
 
 **v0.4.0** · 959 KiB · Portable Windows x64 executable · No account required
 
-![Kite showing indexed files, sample clipboard history and global shortcut recording](docs/demo.gif)
+[![Kite showing indexed files, sample clipboard history and global shortcut recording](docs/demo.gif)](https://deepanshu0211.github.io/Kite/#demo)
 
 **New in 0.4.0** · Select an app or command, press **Ctrl+E** and type an alias. Press **Tab** to record a global shortcut. Press **Enter** to save. [See the shortcut guide](docs/custom-shortcuts.md)
 
@@ -47,22 +47,22 @@ Windows x64 release measurements. A dash means the feature was unavailable. The 
 | Metric | [v0.4.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.4.0) | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
 | --- | ---: | ---: | ---: |
 | Apps / local entries | 209 / 235 | 209 / 234 | 209 / 230 |
-| Desktop session | Locked | Interactive | Interactive |
+| UI session | Interactive | Interactive | Interactive |
 | Rank local catalog · median | 14.9 µs | 23.5 µs | 22.1 µs |
 | Rank 10,000 entries · median | 0.434 ms | 0.929 ms | 0.836 ms |
 | Indexed file lookup · median | 7.834 ms | 16.813 ms | — |
 | Filter 50 sample clips · median | 32.6 µs | 68.5 µs | — |
 | Rank 1,000 items with 2,000 aliases · median | 39.2 µs | — | — |
-| Search Files hotkey to drawing · median | 4.893 ms | — | — |
-| Edit to drawing · median | 1.373 ms | 2.254 ms | 3.362 ms |
-| Reopen to drawing · median | 4.096 ms | 22.052 ms | 19.300 ms |
-| First drawing | 36.765 ms | 57.164 ms | 64.446 ms |
+| Search Files hotkey to drawing · median | 23.665 ms | — | — |
+| Edit to drawing · median | 3.513 ms | 2.254 ms | 3.362 ms |
+| Reopen to drawing · median | 24.125 ms | 22.052 ms | 19.300 ms |
+| First drawing | 63.130 ms | 57.164 ms | 64.446 ms |
 | App discovery and indexing | 313.225 ms | 1,240.052 ms | 771.323 ms |
 | Executable | 959.0 KiB | 896.5 KiB | 796.0 KiB |
 | Idle private memory | 3.90 MiB | 5.04 MiB | 8.21 MiB |
 | Idle working set | 24.32 MiB | 25.34 MiB | 37.24 MiB |
 
-**Locked sessions** measure app work through GDI flush without foreground input delivery. Focus and desktop load differ. Compare UI times only within the same session type.
+The v0.4.0 UI figures above come from an unlocked rerun. Search, discovery and memory were measured while locked. Full results include both UI runs.
 
 File timings exclude the typing delay. Drawing ends at the GDI flush. Desktop load and app catalogs vary between runs. [All percentiles and raw timings](benchmarks/README.md) · [Download CSV](benchmarks/history.csv)
 <!-- kite-performance:end -->

@@ -80,6 +80,13 @@ def read_build(path):
     actual = {p.stem for p in path.parent.glob("*.csv")}
     require(actual == set(series), f"Unexpected or missing series in {v}: {actual ^ set(series)}")
     record["results"] = {k: read_series(path.parent / f"{k}.csv", n) for k, n in series.items()}
+    record["foreground"] = {}
+    foreground = path.parent / "foreground"
+    if foreground.is_dir():
+        keys = ("typing", "reopen", "command", "first_frame")
+        require(record["desktop"] == "locked" and {p.stem for p in foreground.glob("*.csv")} == set(keys),
+                f"Expected all four supplemental UI measurements for {v}")
+        record["foreground"] = {k: read_series(foreground / f"{k}.csv", TIMES[k][1]) for k in keys}
     record["dir"] = path.parent.name
     return record
 
@@ -138,17 +145,20 @@ def table(headers, rows):
 def comparison(builds):
     headers = ["Metric"] + [f"[v{b['version']}]({URL}/releases/tag/v{b['version']})" for b in builds]
     rows = [["Apps / local entries", *(f"{b['apps']} / {b['entries']}" for b in builds)]]
-    rows.append(["Desktop session", *(b.get("desktop", "interactive").title() for b in builds)])
+    rows.append(["UI session", *("Interactive" if b["foreground"] else b.get("desktop", "interactive").title() for b in builds)])
     for key, (label, count, unit) in TIMES.items():
         row = [label + (" · median" if count > 1 else "")]
         for b in builds:
-            result = b["results"].get(key)
+            result = b["foreground"].get(key) or b["results"].get(key)
             row.append(f"{number(result[0], unit)} {unit}" if result else "—")
         rows.append(row)
     for key, (label, unit) in SIZES.items():
         rows.append([label, *(f"{number(b[key], unit)} {unit}" for b in builds)])
     note = ""
-    if any(b.get("desktop") == "locked" for b in builds):
+    if any(b["foreground"] for b in builds):
+        note = ("\n\nThe v0.4.0 UI figures above come from an unlocked rerun. Search, discovery and "
+                "memory were measured while locked. Full results include both UI runs.")
+    elif any(b.get("desktop") == "locked" for b in builds):
         note = ("\n\n**Locked sessions** measure app work through GDI flush without foreground input delivery. "
                 "Focus and desktop load differ. Compare UI times only within the same session type.")
     return table(headers, rows) + note
@@ -163,6 +173,11 @@ def full_report(builds, raw_base=""):
         for key, result in b["results"].items():
             label, count, unit = TIMES[key]
             values = [f"{number(t,unit)} {unit}" for t in result]
+            if key in b["foreground"]:
+                extra = [f"{number(t,unit)} {unit}" for t in b["foreground"][key]]
+                rows.append([f"[{label} (interactive)]({folder}/foreground/{key}.csv)", f"{count:,}",
+                             *extra, *(["—"] * (3-len(extra)))])
+                label += " (locked)"
             rows.append([f"[{label}]({folder}/{key}.csv)", f"{count:,}", *values,
                          *(["—"] * (3-len(values)))])
         for key, (label, unit) in SIZES.items():
@@ -185,6 +200,9 @@ def summary_csv(builds):
         for key, values in b["results"].items():
             n = TIMES[key][1]
             write(key,"ns",n,("",*values) if n > 1 else (values[0],"","",""))
+        for key, values in b["foreground"].items():
+            n = TIMES[key][1]
+            write("interactive_"+key,"ns",n,("",*values) if n > 1 else (values[0],"","",""))
         for key in SIZES:
             write(key,"bytes",1,(b[key],"","",""))
     return stream.getvalue()

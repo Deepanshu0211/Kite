@@ -9,6 +9,10 @@ version,metric,unit,samples,single,median,p95,p99,apps,entries
 0.4.0,reopen,ns,25,,4095600,5647200,6479400,209,235
 0.4.0,first_frame,ns,1,36764500,,,,209,235
 0.4.0,discovery,ns,1,313224900,,,,209,235
+0.4.0,interactive_typing,ns,120,,3513200,7994200,9980600,209,235
+0.4.0,interactive_reopen,ns,25,,24124900,33712600,35275100,209,235
+0.4.0,interactive_command,ns,25,,23665400,27571000,30483400,209,235
+0.4.0,interactive_first_frame,ns,1,63130300,,,,209,235
 0.4.0,exe_bytes,bytes,1,982016,,,,209,235
 0.4.0,private_bytes,bytes,1,4091904,,,,209,235
 0.4.0,working_set_bytes,bytes,1,25505792,,,,209,235

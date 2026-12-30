@@ -29,8 +29,10 @@ class HistoryTests(unittest.TestCase):
         self.assertIn("command",builds["0.4.0"]["results"])
         self.assertNotIn("indexed",builds["0.2.0"]["results"])
         self.assertEqual(builds["0.3.0"]["results"]["indexed"], (16813300,56525500,58801600))
+        self.assertEqual(set(builds["0.4.0"]["foreground"]),{"reopen","typing","first_frame","command"})
+        self.assertIn("interactive_command",report.summary_csv(snapshots))
         rows = list(csv.DictReader(report.summary_csv(snapshots).splitlines()))
-        self.assertEqual(len(rows),sum(len(b["results"])+3 for b in snapshots))
+        self.assertEqual(len(rows),sum(len(b["results"])+len(b["foreground"])+3 for b in snapshots))
         for row in rows:
             self.assertEqual(bool(row["single"]),row["samples"]=="1")
 

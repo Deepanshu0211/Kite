@@ -10,22 +10,22 @@ Windows x64 release measurements. A dash means the feature was unavailable. The 
 | Metric | [v0.4.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.4.0) | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
 | --- | ---: | ---: | ---: |
 | Apps / local entries | 209 / 235 | 209 / 234 | 209 / 230 |
-| Desktop session | Locked | Interactive | Interactive |
+| UI session | Interactive | Interactive | Interactive |
 | Rank local catalog · median | 14.9 µs | 23.5 µs | 22.1 µs |
 | Rank 10,000 entries · median | 0.434 ms | 0.929 ms | 0.836 ms |
 | Indexed file lookup · median | 7.834 ms | 16.813 ms | — |
 | Filter 50 sample clips · median | 32.6 µs | 68.5 µs | — |
 | Rank 1,000 items with 2,000 aliases · median | 39.2 µs | — | — |
-| Search Files hotkey to drawing · median | 4.893 ms | — | — |
-| Edit to drawing · median | 1.373 ms | 2.254 ms | 3.362 ms |
-| Reopen to drawing · median | 4.096 ms | 22.052 ms | 19.300 ms |
-| First drawing | 36.765 ms | 57.164 ms | 64.446 ms |
+| Search Files hotkey to drawing · median | 23.665 ms | — | — |
+| Edit to drawing · median | 3.513 ms | 2.254 ms | 3.362 ms |
+| Reopen to drawing · median | 24.125 ms | 22.052 ms | 19.300 ms |
+| First drawing | 63.130 ms | 57.164 ms | 64.446 ms |
 | App discovery and indexing | 313.225 ms | 1,240.052 ms | 771.323 ms |
 | Executable | 959.0 KiB | 896.5 KiB | 796.0 KiB |
 | Idle private memory | 3.90 MiB | 5.04 MiB | 8.21 MiB |
 | Idle working set | 24.32 MiB | 25.34 MiB | 37.24 MiB |
 
-**Locked sessions** measure app work through GDI flush without foreground input delivery. Focus and desktop load differ. Compare UI times only within the same session type.
+The v0.4.0 UI figures above come from an unlocked rerun. Search, discovery and memory were measured while locked. Full results include both UI runs.
 
 [Download exact nanoseconds and bytes](history.csv)
 
@@ -42,10 +42,14 @@ Windows x64 release measurements. A dash means the feature was unavailable. The 
 | [Indexed file lookup](v0.4.0/indexed.csv) | 25 | 7.834 ms | 20.253 ms | 20.286 ms |
 | [Filter 50 sample clips](v0.4.0/history.csv) | 2,000 | 32.6 µs | 37.1 µs | 46.6 µs |
 | [Rank 1,000 items with 2,000 aliases](v0.4.0/aliases.csv) | 2,000 | 39.2 µs | 43.4 µs | 61.3 µs |
-| [Search Files hotkey to drawing](v0.4.0/command.csv) | 25 | 4.893 ms | 6.211 ms | 8.611 ms |
-| [Edit to drawing](v0.4.0/typing.csv) | 120 | 1.373 ms | 2.945 ms | 3.438 ms |
-| [Reopen to drawing](v0.4.0/reopen.csv) | 25 | 4.096 ms | 5.647 ms | 6.479 ms |
-| [First drawing](v0.4.0/first_frame.csv) | 1 | 36.765 ms | — | — |
+| [Search Files hotkey to drawing (interactive)](v0.4.0/foreground/command.csv) | 25 | 23.665 ms | 27.571 ms | 30.483 ms |
+| [Search Files hotkey to drawing (locked)](v0.4.0/command.csv) | 25 | 4.893 ms | 6.211 ms | 8.611 ms |
+| [Edit to drawing (interactive)](v0.4.0/foreground/typing.csv) | 120 | 3.513 ms | 7.994 ms | 9.981 ms |
+| [Edit to drawing (locked)](v0.4.0/typing.csv) | 120 | 1.373 ms | 2.945 ms | 3.438 ms |
+| [Reopen to drawing (interactive)](v0.4.0/foreground/reopen.csv) | 25 | 24.125 ms | 33.713 ms | 35.275 ms |
+| [Reopen to drawing (locked)](v0.4.0/reopen.csv) | 25 | 4.096 ms | 5.647 ms | 6.479 ms |
+| [First drawing (interactive)](v0.4.0/foreground/first_frame.csv) | 1 | 63.130 ms | — | — |
+| [First drawing (locked)](v0.4.0/first_frame.csv) | 1 | 36.765 ms | — | — |
 | [App discovery and indexing](v0.4.0/discovery.csv) | 1 | 313.225 ms | — | — |
 | [Executable](v0.4.0/build.json) | 1 | 959.0 KiB | — | — |
 | [Idle private memory](v0.4.0/build.json) | 1 | 3.90 MiB | — | — |
@@ -131,6 +135,8 @@ Each version lists the CPU, OS and display scale used for that run. Builds targe
 ## Run it yourself
 
 The 0.4.0 release measurements used the same Windows session while locked. A development run before locking verified registered launcher delivery, foreground and input focus. Windows blocked the separate foreground test once the PC locked. The recorded run used `record.ps1 -LockedSession`, which skips that input check and labels the session in build metadata. Session state affects drawing and memory. The observed differences cannot be attributed solely to code changes.
+
+After unlocking, the release UI test passed again with foreground delivery and edit focus. The comparison uses this second run for all four drawing measurements. The first run remains in the original CSV files. The supplemental CSVs are under [v0.4.0/foreground](v0.4.0/foreground), with the prefix `interactive_` in the consolidated history.
 
 Use a normal interactive Windows session. Quit Kite from its tray menu first. The UI test shows and hides a real window and briefly takes focus. Run from the repository root.
 
