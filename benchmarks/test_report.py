@@ -25,6 +25,8 @@ class HistoryTests(unittest.TestCase):
     def test_live_historical_values(self):
         snapshots = report.history()
         builds = {b["version"]:b for b in snapshots}
+        self.assertIn("validation", builds["0.5.1"]["results"])
+        self.assertNotIn("validation", builds["0.5.0"]["results"])
         for metric in ("windows", "quicklinks", "snippets"):
             self.assertIn(metric, builds["0.5.0"]["results"])
             self.assertNotIn(metric, builds["0.4.0"]["results"])
@@ -38,6 +40,19 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(len(rows),sum(len(b["results"])+len(b["foreground"])+3 for b in snapshots))
         for row in rows:
             self.assertEqual(bool(row["single"]),row["samples"]=="1")
+
+    def test_site_reports_match_history(self):
+        builds=report.history()
+        rows=json.loads(report.site_data(builds).split("const releases = ")[1])
+        self.assertEqual([row["version"] for row in rows], [b["version"] for b in reversed(builds)])
+        v4=next(row for row in rows if row["version"]=="0.4.0")
+        self.assertEqual(v4["reopen"],"24.125")
+        self.assertEqual(v4["locked"]["reopen"],"4.096")
+        self.assertNotIn("validation", v4)
+        v51 = next(row for row in rows if row["version"] == "0.5.1")
+        self.assertEqual(v51["validation"], "5.569")
+        self.assertEqual(v51["indexed"], "4.507")
+        self.assertEqual((v4["desktop"],v4["ui"]),("locked","interactive"))
 
     def test_release_notes_keep_manual_changes(self):
         builds=report.history()

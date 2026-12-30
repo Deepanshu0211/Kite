@@ -105,6 +105,7 @@ pub type Bindings = BTreeMap<String, Arc<Binding>>;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Binding {
     pub aliases: Vec<String>,
+    pub(crate) letters: u64,
     pub chord: Option<Chord>,
     pub label: String,
 }
@@ -135,6 +136,7 @@ impl Binding {
             .map(|c| c.to_string())
             .unwrap_or_else(|| aliases.first().cloned().unwrap_or_default());
         Ok(Self {
+            letters: aliases.iter().fold(0, |m, a| m | crate::search::letters(a)),
             aliases,
             chord,
             label,

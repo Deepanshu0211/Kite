@@ -4,6 +4,12 @@ Press **Ctrl+,** in Kite or choose **Kite Settings** from the tray. The settings
 
 ![Kite Settings with the General section selected](settings.png)
 
+## Most-used apps
+
+Open Kite without typing. Pins stay at the top. Kite then orders apps by successful launches through the launcher, including custom app hotkeys. When counts match, the app opened most recently appears first. Launches from outside Kite do not add to these counts.
+
+Kite stores the counts and last-use times locally across restarts. Turn off **Settings → Search → Learn from launches** to stop updating and applying those counts. This keeps your pins and previously saved counts. Type a query to rank results by how well they match.
+
 ## Switch to another window
 
 Press **Ctrl+W** in Kite, type part of a title and press Enter. The switcher restores minimized windows. Use **F5** to refresh the list, or disable minimized windows under **Search**. Kite reads window titles when you enter the switcher or refresh it. It drops the list when you leave. Hidden, cloaked and utility windows are filtered out. Windows may block focus changes across privilege levels.

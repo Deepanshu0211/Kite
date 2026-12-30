@@ -1,4 +1,5 @@
 //! Discover packaged and desktop applications using Explorer's own AppsFolder.
+pub mod changes;
 use std::{collections::HashSet, fs, path::Path};
 use windows::Win32::{System::Com::*, UI::Shell::*};
 use windows::core::Result as WinResult;
@@ -33,25 +34,29 @@ fn name(item: &IShellItem, kind: SIGDN) -> Option<String> {
 pub type Apps = Vec<(String, String)>;
 
 fn shell_apps() -> WinResult<Apps> {
-    let mut result = vec![];
+    let mut result = Vec::with_capacity(256);
     unsafe {
         let root: IShellItem = SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None)?;
         let items: IEnumShellItems = root.BindToHandler(None, &BHID_EnumItems)?;
         loop {
-            let mut batch = [None];
+            let mut batch = [const { None }; 32];
             let mut count = 0;
             items.Next(&mut batch, Some(&mut count))?;
-            let Some(item) = batch[0].take() else { break };
-            if let (Some(title), Some(target)) = (
-                name(&item, SIGDN_NORMALDISPLAY),
-                name(&item, SIGDN_DESKTOPABSOLUTEPARSING),
-            ) {
-                let target = if Path::new(&target).is_absolute() || target.starts_with("::") {
-                    target
-                } else {
-                    format!(r"shell:AppsFolder\{target}")
-                };
-                result.push((title, target));
+            if count == 0 {
+                break;
+            }
+            for item in batch.into_iter().take(count as usize).flatten() {
+                if let (Some(title), Some(target)) = (
+                    name(&item, SIGDN_NORMALDISPLAY),
+                    name(&item, SIGDN_DESKTOPABSOLUTEPARSING),
+                ) {
+                    let target = if Path::new(&target).is_absolute() || target.starts_with("::") {
+                        target
+                    } else {
+                        format!(r"shell:AppsFolder\{target}")
+                    };
+                    result.push((title, target));
+                }
             }
         }
     }
@@ -85,12 +90,16 @@ fn shortcuts(dir: &Path, out: &mut Apps, depth: u8) {
 }
 
 pub fn discover() -> Apps {
+    scan().0
+}
+
+/// A failed Shell enumeration can still provide Start menu shortcuts on the
+/// first launch. Never treat that fallback as a complete cache snapshot.
+pub fn scan() -> (Apps, bool) {
     let apt = Apartment::init();
-    let mut apps = if apt.is_some() {
-        shell_apps().unwrap_or_default()
-    } else {
-        vec![]
-    };
+    let shell = apt.as_ref().and_then(|_| shell_apps().ok());
+    let complete = shell.as_ref().is_some_and(|apps| !apps.is_empty());
+    let mut apps = shell.unwrap_or_default();
     for key in ["APPDATA", "ProgramData"] {
         if let Some(root) = std::env::var_os(key) {
             shortcuts(
@@ -100,7 +109,7 @@ pub fn discover() -> Apps {
             );
         }
     }
-    let mut seen = HashSet::new();
+    let mut seen = HashSet::with_capacity(apps.len());
     apps.retain(|(name, target)| {
         let key = name.trim().to_lowercase();
         !key.is_empty()
@@ -110,6 +119,6 @@ pub fn discover() -> Apps {
             && !target.contains(['\t', '\n', '\r'])
             && seen.insert(key)
     });
-    apps.sort_unstable_by_key(|(title, _)| title.to_lowercase());
-    apps
+    apps.sort_by_cached_key(|(title, _)| title.to_lowercase());
+    (apps, complete)
 }

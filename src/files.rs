@@ -9,7 +9,7 @@ use std::{
     path::{Component, Path, Prefix},
 };
 use windows::{
-    Win32::System::{Com::*, Variant::VARIANT},
+    Win32::System::{Com::*, Ole::DISPID_PROPERTYPUT, Variant::VARIANT},
     core::{BSTR, GUID, PCWSTR, Result as WinResult, w},
 };
 
@@ -25,10 +25,12 @@ impl Dispatch {
     ) -> WinResult<VARIANT> {
         let mut result = VARIANT::default();
         let mut id = 0;
+        let mut put = DISPID_PROPERTYPUT;
         let params = DISPPARAMS {
+            rgdispidNamedArgs: &mut put,
+            cNamedArgs: u32::from(flags == DISPATCH_PROPERTYPUT),
             rgvarg: args.as_mut_ptr(),
             cArgs: args.len() as u32,
-            ..Default::default()
         };
         unsafe {
             self.0
@@ -86,9 +88,6 @@ impl Index {
         if obsolete() {
             return Ok(vec![]);
         }
-        let Some(sql) = statement(q) else {
-            return Ok(vec![]);
-        };
         // Use the search engine's term index first. Fall back to literal
         // substring matching for punctuation and misses, e.g. "port" in "report".
         if let Some(prefix) = prefix_statement(q)
@@ -100,6 +99,9 @@ impl Index {
         if obsolete() {
             return Ok(vec![]);
         }
+        let Some(sql) = statement(q) else {
+            return Ok(vec![]);
+        };
         self.collect(&sql, q, filters, &obsolete)
     }
 
@@ -112,14 +114,25 @@ impl Index {
     ) -> WinResult<Vec<Item>> {
         let result = self.0.method(w!("Execute"), &mut [VARIANT::from(sql)])?;
         let rs = Dispatch(IDispatch::try_from(&result)?);
+        // ADO normally asks Windows Search for one row at a time. Allow one
+        // provider fetch per bounded query, still consuming rows individually
+        // so obsolete queries can be discarded. CacheSize is optional.
+        let _ = rs.invoke(
+            w!("CacheSize"),
+            DISPATCH_PROPERTYPUT,
+            &mut [VARIANT::from(128i32)],
+        );
         let mut matches = vec![];
         if !obsolete() && !bool::try_from(&rs.get(w!("EOF"))?)? {
             let fields = Dispatch(IDispatch::try_from(&rs.get(w!("Fields"))?)?);
             let path = fields.field(0)?;
             let attributes = fields.field(1)?;
-            let mut seen = HashSet::new();
+            let mut seen = HashSet::with_capacity(128);
             let lower = q.trim().to_lowercase();
-            while !obsolete() && !bool::try_from(&rs.get(w!("EOF"))?)? {
+            loop {
+                if obsolete() {
+                    return Ok(Vec::new());
+                }
                 if let Ok(bstr) = BSTR::try_from(&path.get(w!("Value"))?) {
                     let value = bstr.to_string();
                     let attr = u32::try_from(&attributes.get(w!("Value"))?).unwrap_or_default();
@@ -130,9 +143,12 @@ impl Index {
                     }
                 }
                 rs.method(w!("MoveNext"), &mut [])?;
+                if bool::try_from(&rs.get(w!("EOF"))?)? {
+                    break;
+                }
             }
             matches.sort_by_cached_key(|i| {
-                let name = i.name.to_lowercase();
+                let name = i.normalized_name();
                 (name != lower, !name.starts_with(&lower), i.name.len())
             });
             matches.truncate(60);

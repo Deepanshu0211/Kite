@@ -155,6 +155,7 @@ fn ui_latency() {
         );
         drain();
         with_app(|app| {
+            app.check_most_used();
             app.check_workflows();
             true
         });

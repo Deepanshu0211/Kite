@@ -1,5 +1,13 @@
 # Feature gaps and roadmap
 
+## Delivered in 0.5.1
+
+- [x] **Most-used apps** below pins when opening Kite. Counts stay on this PC and ties favor the most recent launch.
+- [x] **Faster search** for apps, aliases, clipboard entries and indexed files.
+- [x] **Background refresh** skips Windows app enumeration when the cached catalog is recent and the change check succeeds. Manual refresh always scans.
+
+[Release comparison and remaining performance gaps](benchmarks/README.md#comparing-051-with-040) · [Interactive benchmarks](https://deepanshu0211.github.io/Kite/#speed)
+
 ## Delivered in 0.5.0
 
 - [x] **Window switcher** with on-demand title search, focus, restore and a minimized-window filter.

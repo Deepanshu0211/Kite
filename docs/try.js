@@ -16,7 +16,7 @@ const catalog=[
   ['Switch Windows','Ctrl + W','app','tasks switcher'],
   ['Quicklinks','Ctrl + L','search','urls bookmarks'],
   ['Search Snippets','Ctrl + S','clip','saved text'],
-  ['Search Files','Ctrl + Alt + D','search','seek docs find'],
+  ['Search Files','Ctrl + F','search','seek docs find'],
   ['Clipboard History','Ctrl + H','clip','copy paste'],
   ['Notepad','Application','app','note editor'],
   ['Downloads','Folder','folder','download'],
@@ -30,6 +30,14 @@ const windowsList=['Kite - Visual Studio Code','Release checklist - Notepad','Do
 const links=[['GitHub','gh','search','gh'],['YouTube','yt','search','yt'],['Google Maps','maps','search','maps']]
 const snippets=[['Email signature',';sig','clip',';sig'],['Meeting follow-up',';thanks','clip',';thanks']]
 const views=new Map([['Search Files',files],['Clipboard History',clips],['Switch Windows',windowsList],['Quicklinks',links],['Search Snippets',snippets]])
+const usage=new Map()
+let launches=0
+function suggestions(){
+  return [...catalog].sort(([a],[b])=>{
+    const first=usage.get(a),second=usage.get(b)
+    return (second?.count||0)-(first?.count||0)||(second?.last||0)-(first?.last||0)
+  }).slice(0,6)
+}
 let data=catalog, results=[], index=0
 function math(q) {
   const match=q.match(/^(-?\d+(?:\.\d+)?)\s*([+*/-])\s*(-?\d+(?:\.\d+)?)$/)
@@ -52,6 +60,10 @@ function open(i){
     data=views.get(name)
     field.value=''
     render()
+  }else if(kind==='Application'){
+    usage.set(name,{count:(usage.get(name)?.count||0)+1,last:++launches})
+    search('')
+    statusLine.textContent='Would open '+name
   }else if(kind.startsWith(';')){
     statusLine.textContent='Would paste '+(kind===';sig'?'Thanks, Alex':'Thanks for your time today.')
   }else if(kind==='Window'){
@@ -63,19 +75,23 @@ function open(i){
 }
 function render(){
   const q=field.value.toLowerCase().trim()
+  document.querySelectorAll('[data-query]').forEach(b=>b.classList.toggle('active',q===b.dataset.query))
+  get('run').disabled=false
   const answer=data===catalog&&math(q)
   const quick=(data===catalog||data===links)&&links.find(([,word])=>q===word||q.startsWith(word+' '))
   const source=data===catalog&&q.startsWith(';')?snippets:data
   const topic=quick?field.value.trim().slice(quick[1].length).trim():''
   if(quick) results=[[quick[0]+(topic?' · '+topic:''),quick[1],'search','']]
   else if(answer) results=[answer]
+  else if(!q&&data===catalog) results=suggestions()
   else results=source.filter(([name,,,terms])=>(name+' '+terms).toLowerCase().includes(q)).slice(0,6)
   rows.replaceChildren()
   const section=quick?'quicklinks':source===snippets?'snippets':data===windowsList?'windows':data===links?'quicklinks':data===files?'files':data===clips?'clips':''
-  get('scope').textContent=section?'Sample '+section:q?'Results':'Suggestions'
-  field.placeholder=section?'Search sample '+section+'…':'Search apps and commands…'
+  get('scope').textContent=section?'Sample '+section:q?'Results':launches?'Most used':'Suggestions'
+  field.placeholder=section?'Search sample '+section+'…':'Search apps, files…'
   statusLine.textContent=data===catalog?'Kite':'Esc to return'
   if(!results.length){
+    get("run").disabled=true
     const p=document.createElement('p')
     p.textContent='No sample matches. Press Esc to start over.'
     rows.append(p)
@@ -108,6 +124,7 @@ function search(value){
   render()
   field.focus({preventScroll:true})
 }
+get('run').addEventListener('click',()=>open(index))
 field.addEventListener('input',render)
 field.addEventListener('keydown',event=>{
   if(event.isComposing)return
@@ -142,14 +159,80 @@ render()
 const shots=document.querySelectorAll('.shot')
 const choices=document.querySelectorAll('.choices button')
 choices.forEach((choice,i)=>choice.addEventListener('click',()=>{
+  get('feature-text').textContent=descriptions[i]
   choices.forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)))
   shots.forEach((shot,n)=>shot.hidden=n!==i)
 }))
-if('IntersectionObserver' in window){
-  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
-    if(!entry.isIntersecting)return
-    entry.target.classList.add('in-view')
-    observer.unobserve(entry.target)
-  }),{threshold:0.16})
-  document.querySelectorAll('.pair').forEach(el=>observer.observe(el))
+
+const descriptions=[
+  get('feature-text').textContent,
+  'Press Ctrl+W and type part of a window title. Kite restores minimized windows, too. Press F5 to refresh the list.',
+  'Press Ctrl+L to browse quicklinks or Ctrl+N there to add your own. Type gh rust in the launcher to search GitHub for Rust.',
+  'Save a signature or a common reply with Ctrl+S, then Ctrl+N. Type a keyword like ;sig in Kite to paste it. You can switch to copy only.'
+]
+
+const slider=get('release')
+const metric=get('metric')
+const ticks=document.querySelector('.ticks')
+const captions={
+  local:['µs',r=>'Median time to rank '+r.entries+' local entries across 10,000 searches.'],
+  expanded:['ms',()=> 'Median time to rank a larger catalog of 10,000 entries over 2,000 searches.'],
+  indexed:['ms',()=> 'Median of 25 Windows Search lookups on an open connection. Excludes typing delay and drawing.'],
+  history:['µs',()=> 'Median time to filter 50 sample text clips over 2,000 searches.'],
+  aliases:['µs',()=> 'Median time to rank 1,000 app entries with 2,000 aliases.'],
+  windows:['µs',()=> 'Median time to search 50 sample window titles. Excludes window discovery and switching.'],
+  quicklinks:['µs',()=> 'Median time to find a keyword among 100 quicklinks and build the URL.'],
+  snippets:['µs',()=> 'Median time to filter 1,000 sample snippets. Excludes clipboard access and pasting.'],
+  command:['ms',()=> 'Median time from the Search Files shortcut message to drawing the Files view.'],
+  first_frame:['ms',()=> 'Time from starting window creation to the first drawing, measured once.'],
+  validation:['ms',()=> 'Median of 25 checks for changes to shortcuts and package registration. A full scan is timed separately.'],
+  working_set_bytes:['MiB',()=> 'Resident memory, including shared pages, five seconds after starting Kite in the tray.'],
+  reopen:['ms',()=> 'Median of 25 reopens, from shortcut message to drawing. Excludes physical key delivery and screen refresh.'],
+  typing:['ms',()=> 'Median of 120 edits, from the input change to drawing the results.'],
+  discovery:['ms',()=> 'One full scan of installed apps and shortcuts, including building the search index.'],
+  exe_bytes:['KiB',()=> 'Size of the portable Windows executable. The download contains the launcher and its icons.'],
+  private_bytes:['MiB',()=> 'Private memory five seconds after launching Kite in the tray with fresh preferences.']
+}
+function updateMetric(){
+  const row=releases[Number(slider.value)]
+  const key=metric.value
+  get('version').textContent='v'+row.version
+  slider.setAttribute('aria-valuetext','Version '+row.version)
+  const [unit,label]=captions[key]
+  const suffix=document.createElement('small')
+  suffix.textContent=' '+unit
+  const measured=Object.hasOwn(row,key)
+  get('figure').classList.toggle('long',measured&&row[key].length>=7)
+  if(measured){
+    get('figure').replaceChildren(row[key],suffix)
+    const context=['typing','reopen','command','first_frame'].includes(key)?row.ui:row.desktop
+    const extra=row.locked?.[key]?' The locked run took '+row.locked[key]+' '+unit+'.':''
+    get('method').textContent=label(row)+(key==='exe_bytes'?'':context==='locked'?' Windows 11, locked session.':' Windows 11, interactive session.')+extra
+  }else{
+    get('figure').textContent='–'
+    const first=releases.find(r=>Object.hasOwn(r,key))
+    get('method').textContent='No measurement for this release. Choose v'+first.version+' or later.'
+  }
+  Array.from(ticks.children).forEach((el,n)=>el.setAttribute('aria-pressed',String(n===Number(slider.value))))
+}
+slider.max=String(releases.length-1)
+slider.value=slider.max
+releases.forEach((row,n)=>{
+  const tick=document.createElement('button')
+  tick.textContent=row.version
+  tick.addEventListener('click',()=>{slider.value=String(n);updateMetric()})
+  ticks.append(tick)
+})
+slider.addEventListener('input',updateMetric)
+metric.addEventListener('change',updateMetric)
+updateMetric()
+
+if('IntersectionObserver' in window && matchMedia('(prefers-reduced-motion: no-preference)').matches){
+  const observer=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries)if(isIntersecting){
+      target.classList.add('reveal')
+      observer.unobserve(target)
+    }
+  },{threshold:.08})
+  document.querySelectorAll('.instructions>*,.examples button,.palette,.features h2,.gallery>*,.speed>*,.faq>div,footer>*').forEach(el=>observer.observe(el))
 }

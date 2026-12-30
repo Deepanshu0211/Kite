@@ -408,6 +408,12 @@ impl Frame<'_> {
             "Results"
         } else if a.rows.first().is_some_and(|i| i.usage.pinned) {
             "Pinned and suggested"
+        } else if a
+            .rows
+            .first()
+            .is_some_and(|i| i.kind == Kind::App && i.usage.count > 0)
+        {
+            "Most used"
         } else {
             "Suggestions"
         };

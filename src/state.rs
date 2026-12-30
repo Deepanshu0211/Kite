@@ -113,7 +113,9 @@ impl Action {
     }
 }
 enum Event {
-    Apps(Apps),
+    Apps(Apps, Option<catalog::changes::Stamp>),
+    Unchanged,
+    RefreshFailed,
     Indexed(u64, Option<Vec<Item>>),
     Copied(u64, String),
     Icon(String, Option<Icon>),
@@ -161,6 +163,7 @@ pub struct App {
     pub file_status: String,
     pub refreshing: bool,
     source: Apps,
+    snapshot: Option<catalog::changes::Stamp>,
     pub lookup: workers::Lookup,
     filters: Exclusions,
     indexed: Vec<Item>,
@@ -173,7 +176,7 @@ pub struct App {
     prefs: Prefs,
     mail: Mail,
     rx: Receiver<Event>,
-    icon_tx: Sender<String>,
+    icon_tx: Option<Sender<String>>,
     refresh_notice: bool,
     taskbar_created: u32,
 }
@@ -185,15 +188,6 @@ impl App {
             tx,
             hwnd: hwnd as usize,
         };
-        let (icon_tx, requests) = mpsc::channel::<String>();
-        let worker = mail.clone();
-        thread::spawn(move || {
-            let _apt = catalog::Apartment::init();
-            while let Ok(t) = requests.recv() {
-                let icon = Icon::load(&t);
-                worker.post(Event::Icon(t, icon));
-            }
-        });
         let prefs = if cfg!(test) {
             Prefs::default()
         } else {
@@ -204,7 +198,7 @@ impl App {
         } else {
             kite::library::Library::load()
         };
-        let source = storage::load_apps();
+        let (source, snapshot) = storage::load_apps();
         let index = search::catalog(&source, &prefs.history);
         let key = [prefs.hotkey, PRESETS[1], PRESETS[2], PRESETS[5]]
             .into_iter()
@@ -236,6 +230,7 @@ impl App {
             file_status: String::new(),
             refreshing: false,
             source,
+            snapshot,
             lookup: workers::Lookup::default(),
             filters: Exclusions::read(),
             indexed: vec![],
@@ -248,7 +243,7 @@ impl App {
             prefs,
             mail,
             rx,
-            icon_tx,
+            icon_tx: None,
             refresh_notice: false,
             taskbar_created,
         };
@@ -297,12 +292,30 @@ impl App {
         }
         self.refreshing = true;
         let mail = self.mail.clone();
+        let snapshot = self.snapshot;
+        let has_previous = !self.source.is_empty();
         thread::spawn(move || {
-            let apps = catalog::discover();
-            if !apps.is_empty() {
-                storage::save_apps(&apps);
+            let token = catalog::changes::token();
+            if !manual && snapshot.is_some_and(|s| s.current(token)) {
+                mail.post(Event::Unchanged);
+                return;
             }
-            mail.post(Event::Apps(apps));
+            let (apps, complete) = catalog::scan();
+            if !complete && has_previous {
+                mail.post(Event::RefreshFailed);
+                return;
+            }
+            let token = token.filter(|_| complete);
+            if !apps.is_empty() {
+                storage::save_apps(&apps, token);
+            }
+            mail.post(Event::Apps(
+                apps,
+                token.map(|token| catalog::changes::Stamp {
+                    token,
+                    saved: SystemTime::now(),
+                }),
+            ));
         });
     }
     fn receive(&mut self) {
@@ -314,7 +327,25 @@ impl App {
                     self.refresh_clips();
                 }
                 Event::Indexed(..) | Event::Copied(..) => {}
-                Event::Apps(apps) => {
+                Event::RefreshFailed => {
+                    self.refreshing = false;
+                    self.snapshot = None;
+                    if self.refresh_notice {
+                        self.toast("Refresh failed. Kept the last app list.");
+                    }
+                    self.refresh_notice = false;
+                    if let Some(p) = self.panel.as_mut() {
+                        p.status = "Refresh failed. Kept the last app list.".into();
+                        p.invalidate();
+                    }
+                }
+                Event::Unchanged => {
+                    self.refreshing = false;
+                    if self.refresh_notice {
+                        self.refresh(true)
+                    }
+                }
+                Event::Apps(apps, snapshot) => {
                     self.refreshing = false;
                     if let Some(p) = self.panel.as_mut() {
                         if p.status.starts_with("Refreshing") {
@@ -323,9 +354,12 @@ impl App {
                         p.invalidate();
                     }
                     if !apps.is_empty() {
-                        self.source = apps;
-                        self.index = search::catalog(&self.source, &self.prefs.history);
-                        self.sync_bindings(None);
+                        self.snapshot = snapshot;
+                        if apps != self.source {
+                            self.source = apps;
+                            self.index = search::catalog(&self.source, &self.prefs.history);
+                            self.sync_bindings(None);
+                        }
                         if self.refresh_notice {
                             self.toast(&format!("{} applications found", self.source.len()));
                         }
@@ -364,8 +398,8 @@ impl App {
                 Event::Files(_, _) => {}
                 Event::Launched(item, true) => {
                     if self.flow.lib.ranking
-                        && self.index.iter().any(|a| a.target == item.target)
                         && item.pinnable()
+                        && let Some(found) = self.index.iter_mut().find(|a| a.target == item.target)
                     {
                         let usage = self.prefs.history.entry(item.target.clone()).or_default();
                         usage.count = usage.count.saturating_add(1);
@@ -373,10 +407,15 @@ impl App {
                             .duration_since(UNIX_EPOCH)
                             .unwrap_or_default()
                             .as_millis() as u64;
-                        if let Some(a) = self.index.iter_mut().find(|a| a.target == item.target) {
-                            a.usage = usage.clone();
-                        }
+                        found.usage = usage.clone();
                         self.save();
+                        if self.visible()
+                            && self.view == View::Main
+                            && self.query.is_empty()
+                            && matches!(self.scope, Scope::All | Scope::Apps)
+                        {
+                            self.search(true);
+                        }
                     }
                 }
                 Event::Launched(item, false) => {
@@ -685,7 +724,19 @@ impl App {
                 && !self.icons.contains_key(&item.target)
             {
                 self.icons.insert(item.target.clone(), None);
-                let _ = self.icon_tx.send(item.target.clone());
+                let tx = self.icon_tx.get_or_insert_with(|| {
+                    let (tx, requests) = mpsc::channel::<String>();
+                    let worker = self.mail.clone();
+                    thread::spawn(move || {
+                        let _apt = catalog::Apartment::init();
+                        while let Ok(t) = requests.recv() {
+                            let icon = Icon::load(&t);
+                            worker.post(Event::Icon(t, icon));
+                        }
+                    });
+                    tx
+                });
+                let _ = tx.send(item.target.clone());
             }
         }
         self.invalidate();
@@ -1152,5 +1203,42 @@ impl Drop for App {
             unregister_id(self.hwnd, id);
         }
         self.notify(NIM_DELETE);
+    }
+}
+
+#[cfg(test)]
+impl App {
+    pub(crate) fn check_most_used(&mut self) {
+        self.scope = Scope::All;
+        let first = Item::new("Orbit", "test:orbit", Kind::App, "");
+        let second = Item::new("Sketch", "test:sketch", Kind::App, "");
+        self.index.push(first.clone());
+        self.index.push(second.clone());
+        self.set_query("");
+        for item in [first.clone(), first.clone(), second.clone()] {
+            self.mail.tx.send(Event::Launched(item, true)).ok().unwrap();
+        }
+        self.receive();
+        assert_eq!(self.current().unwrap().target, first.target);
+        self.hide();
+        self.show();
+        assert_eq!(self.current().unwrap().target, first.target);
+        assert_eq!(self.prefs.history[&first.target].count, 2);
+        self.set_query("Sketch");
+        assert_eq!(self.current().unwrap().target, second.target);
+        self.flow.lib.ranking = false;
+        self.mail
+            .tx
+            .send(Event::Launched(second.clone(), true))
+            .ok()
+            .unwrap();
+        self.receive();
+        assert_eq!(self.prefs.history[&second.target].count, 1);
+        self.flow.lib.ranking = true;
+        self.index.truncate(self.index.len() - 2);
+        self.prefs.history.remove(&first.target);
+        self.prefs.history.remove(&second.target);
+        self.set_query("");
+        println!("Successful launches, most-used ordering, reopen and opt-out passed");
     }
 }

@@ -1,5 +1,5 @@
 use crate::{
-    catalog::Apps,
+    catalog::{Apps, changes::Stamp},
     search::{History, Item, Kind, Usage},
     shortcuts::{Binding, Bindings, Chord, PRESETS},
 };
@@ -25,9 +25,14 @@ pub(crate) fn save(name: &str, text: String) -> io::Result<()> {
     fs::rename(temp, path)
 }
 
-pub fn load_apps() -> Apps {
-    let cache = fs::read_to_string(file("applications.tsv")).unwrap_or_default();
-    cache
+pub fn load_apps() -> (Apps, Option<Stamp>) {
+    let path = file("applications.tsv");
+    let cache = fs::read_to_string(&path).unwrap_or_default();
+    let saved = fs::metadata(path).and_then(|m| m.modified()).ok();
+    decode_apps(&cache, saved)
+}
+fn decode_apps(cache: &str, saved: Option<std::time::SystemTime>) -> (Apps, Option<Stamp>) {
+    let rows: Apps = cache
         .lines()
         .filter_map(|line| line.split_once('\t'))
         .filter(|(n, t)| {
@@ -37,10 +42,28 @@ pub fn load_apps() -> Apps {
                     || Path::new(t).is_absolute())
         })
         .map(|(n, t)| (n.into(), t.into()))
-        .collect()
+        .collect();
+    let stamp = saved.and_then(|saved| {
+        let (token, n) = cache
+            .lines()
+            .next()?
+            .strip_prefix("#catalog ")?
+            .split_once(' ')?;
+        if n.parse::<usize>().ok()? != rows.len() || rows.is_empty() {
+            return None;
+        }
+        Some(Stamp {
+            token: token.parse().ok()?,
+            saved,
+        })
+    });
+    (rows, stamp)
 }
-pub fn save_apps(apps: &Apps) {
+pub fn save_apps(apps: &Apps, token: Option<u64>) {
     let mut text = String::new();
+    if let Some(token) = token {
+        let _ = writeln!(text, "#catalog {token} {}", apps.len());
+    }
     for (n, t) in apps {
         let _ = writeln!(text, "{n}\t{t}");
     }
@@ -178,6 +201,24 @@ pub fn list_files(folder: &str) -> io::Result<Vec<Item>> {
 mod tests {
     use super::*;
     #[test]
+    fn only_complete_snapshots_can_skip_rediscovery() {
+        let now = Some(std::time::SystemTime::now());
+        let row = "Editor\tshell:AppsFolder\\Editor\n";
+        assert_eq!(decode_apps(row, now).0.len(), 1);
+        assert!(decode_apps(row, now).1.is_none());
+        assert!(
+            decode_apps(&format!("#catalog 1 2\n{row}"), now)
+                .1
+                .is_none()
+        );
+        assert!(
+            decode_apps(&format!("#catalog 1 1\n{row}"), now)
+                .1
+                .unwrap()
+                .current(Some(1))
+        );
+    }
+    #[test]
     fn prefs_roundtrip() {
         let mut p = Prefs {
             hotkey: PRESETS[2],
@@ -199,6 +240,30 @@ mod tests {
         assert_eq!(copy.retention, 2);
         assert!(!Prefs::parse("0\n").clips);
         assert_eq!(copy.history, p.history);
+        let apps = vec![
+            ("Alpha".into(), "alpha".into()),
+            ("Zulu".into(), "zulu".into()),
+        ];
+        p.history.insert(
+            "zulu".into(),
+            Usage {
+                count: 11,
+                last: 1,
+                ..Default::default()
+            },
+        );
+        p.history.insert(
+            "alpha".into(),
+            Usage {
+                count: 3,
+                last: 300,
+                ..Default::default()
+            },
+        );
+        let restored = Prefs::parse(&p.encode());
+        let items = crate::search::catalog(&apps, &restored.history);
+        let ranked = crate::search::rank(&items, "", crate::search::Scope::Apps);
+        assert_eq!(items[ranked[0]].name, "Zulu");
     }
     #[test]
     fn shortcut_preferences_survive_upgrade_and_invalid_lines() {

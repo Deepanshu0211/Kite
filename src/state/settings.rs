@@ -488,7 +488,7 @@ impl App {
                 ),
                 toggle(
                     "Learn from launches",
-                    "Use local frequency and recency to rank results",
+                    "Show your most-used apps first when Kite opens",
                     l.ranking,
                 ),
                 row(
@@ -633,7 +633,7 @@ impl App {
                     (5, 4) => self.edit_filters(),
                     (5, 5) => {
                         p.status = "Refreshing applications…".into();
-                        self.refresh(false);
+                        self.refresh(true);
                     }
                     _ => {}
                 }

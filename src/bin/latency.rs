@@ -77,6 +77,28 @@ fn main() {
     clipboard_latency();
     workflows();
     index_latency();
+    let mut checks = Vec::with_capacity(25);
+    let initial = kite::catalog::changes::token();
+    let mut unchanged = 0;
+    for _ in 0..25 {
+        let start = Instant::now();
+        let token = black_box(kite::catalog::changes::token());
+        checks.push(start.elapsed().as_nanos());
+        if token.is_some() && token == initial {
+            unchanged += 1;
+        }
+    }
+    if initial.is_some() {
+        samples::export("validation", &checks);
+        checks.sort_unstable();
+        println!(
+            "Refresh checks: {unchanged}/25 stable, median {:.3} ms, p95 {:.3} ms",
+            checks[12] as f64 / 1e6,
+            checks[23] as f64 / 1e6
+        );
+    } else {
+        println!("Shortcut or package metadata unavailable.")
+    }
 }
 fn clipboard_latency() {
     let mut history = kite::clipboard::Clips::default();

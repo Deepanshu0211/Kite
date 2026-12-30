@@ -6,11 +6,13 @@ Kite is a native Rust launcher for Windows 11. It is a lightweight **replacement
 
 **[Download Kite.exe for Windows x64](https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe)** · **[Try the interactive demo](https://deepanshu0211.github.io/Kite/)** · [Release notes](https://github.com/Deepanshu0211/Kite/releases/latest) · [Benchmarks](benchmarks/README.md) · [Feature gaps](ROADMAP.md)
 
-**v0.5.0** · 688 KiB · Portable Windows x64 executable · No account required
+**v0.5.1** · 705 KiB · Portable Windows x64 executable · No account required
 
 [![Kite showing indexed files, sample clipboard history and global shortcut recording](docs/demo.gif)](https://deepanshu0211.github.io/Kite/#demo)
 
-**New in 0.5.0** · Press **Ctrl+W** to switch windows, type `gh rust` to search GitHub or use **Ctrl+S** to insert saved text. **Ctrl+,** opens a separate settings window.
+**New in 0.5.1** · Open Kite with an empty search to see pins first, followed by the apps you launch most through Kite. The more recently opened app wins a tie. Search is faster and automatic refreshes can skip rebuilding an unchanged catalog.
+
+Press **Ctrl+W** to switch windows, type `gh rust` to search GitHub or use **Ctrl+S** to insert saved text. **Ctrl+,** opens a separate settings window.
 
 [![Kite settings with shortcut, startup and appearance controls](docs/settings.png)](docs/workflows.md)
 
@@ -20,7 +22,7 @@ Kite is a native Rust launcher for Windows 11. It is a lightweight **replacement
 
 | Task | Try this |
 | --- | --- |
-| Launch desktop and packaged apps | Search by initials or partial name. Pinned and frequently used items rank higher. |
+| Launch desktop and packaged apps | Search by initials or partial name. **Settings → Search → Learn from launches** controls whether Kite counts successful launches and uses saved counts. |
 | Customize app and command shortcuts | Press Ctrl+E to add aliases and a global hotkey. Run **Manage Shortcuts** to edit or remove them. |
 | Switch windows | Press Ctrl+W, type part of the title and press Enter. F5 refreshes the list. |
 | Use quicklinks | Type `gh rust`, `yt music` or `maps London`. Press Ctrl+L to browse or create your own. |
@@ -48,33 +50,38 @@ Tap **Windows** by itself to toggle Kite. Hold Windows and press another key for
 
 ## How fast is it?
 
-On the test PC, v0.5.0 reopened and redrew faster than v0.4.0. Its executable shrank by 271 KiB after lossless compression of the larger icon sizes. The local ranking, file lookup, alias, clipboard and app discovery timings were slower in this run. Session state differed between versions, so individual changes are hard to attribute.
+On this PC, **v0.5.1 improved all five search medians shared with v0.4.0**. Local ranking went from 14.9 to 6.2 µs, ranking 10,000 entries from 434.2 to 185.3 µs and file lookup from 7.834 to 4.507 ms. An unchanged app catalog took 5.569 ms to check.
+
+Full discovery was slower. Comparing the original locked runs, reopening and the Search Files shortcut also took longer, while editing tied. Some tail latencies rose. [See the six paired runs and the locked-session comparison](benchmarks/README.md#comparing-051-with-040).
 
 <!-- kite-performance:start -->
 Windows x64 release measurements. A dash means the feature was unavailable. The first drawing and indexing times are single observations. Idle memory was sampled five seconds after launch.
 
-| Metric | [v0.5.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.0) | [v0.4.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.4.0) | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
-| --- | ---: | ---: | ---: | ---: |
-| Apps / local entries | 208 / 240 | 209 / 235 | 209 / 234 | 209 / 230 |
-| UI session | Interactive | Interactive | Interactive | Interactive |
-| Rank local catalog · median | 23.3 µs | 14.9 µs | 23.5 µs | 22.1 µs |
-| Rank 10,000 entries · median | 0.781 ms | 0.434 ms | 0.929 ms | 0.836 ms |
-| Indexed file lookup · median | 10.194 ms | 7.834 ms | 16.813 ms | — |
-| Filter 50 sample clips · median | 66.3 µs | 32.6 µs | 68.5 µs | — |
-| Rank 1,000 items with 2,000 aliases · median | 75.3 µs | 39.2 µs | — | — |
-| Filter 50 window titles · median | 4.7 µs | — | — | — |
-| Resolve URL from 100 quicklinks · median | 1.4 µs | — | — | — |
-| Filter 1,000 snippets · median | 93.9 µs | — | — | — |
-| Search Files hotkey to drawing · median | 15.873 ms | 23.665 ms | — | — |
-| Edit to drawing · median | 1.974 ms | 3.513 ms | 2.254 ms | 3.362 ms |
-| Reopen to drawing · median | 15.906 ms | 24.125 ms | 22.052 ms | 19.300 ms |
-| First drawing | 35.926 ms | 63.130 ms | 57.164 ms | 64.446 ms |
-| App discovery and indexing | 594.531 ms | 313.225 ms | 1,240.052 ms | 771.323 ms |
-| Executable | 688.0 KiB | 959.0 KiB | 896.5 KiB | 796.0 KiB |
-| Idle private memory | 3.87 MiB | 3.90 MiB | 5.04 MiB | 8.21 MiB |
-| Idle working set | 21.94 MiB | 24.32 MiB | 25.34 MiB | 37.24 MiB |
+| Metric | [v0.5.1](https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.1) | [v0.5.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.0) | [v0.4.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.4.0) | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Apps / local entries | 209 / 241 | 208 / 240 | 209 / 235 | 209 / 234 | 209 / 230 |
+| UI session | Locked | Interactive | Interactive | Interactive | Interactive |
+| Rank local catalog · median | 6.2 µs | 23.3 µs | 14.9 µs | 23.5 µs | 22.1 µs |
+| Rank 10,000 entries · median | 0.185 ms | 0.781 ms | 0.434 ms | 0.929 ms | 0.836 ms |
+| Indexed file lookup · median | 4.507 ms | 10.194 ms | 7.834 ms | 16.813 ms | — |
+| Filter 50 sample clips · median | 9.8 µs | 66.3 µs | 32.6 µs | 68.5 µs | — |
+| Rank 1,000 items with 2,000 aliases · median | 3.8 µs | 75.3 µs | 39.2 µs | — | — |
+| Filter 50 window titles · median | 2.7 µs | 4.7 µs | — | — | — |
+| Resolve URL from 100 quicklinks · median | 1.4 µs | 1.4 µs | — | — | — |
+| Filter 1,000 snippets · median | 26.8 µs | 93.9 µs | — | — | — |
+| Search Files hotkey to drawing · median | 5.375 ms | 15.873 ms | 23.665 ms | — | — |
+| Edit to drawing · median | 1.373 ms | 1.974 ms | 3.513 ms | 2.254 ms | 3.362 ms |
+| Reopen to drawing · median | 5.365 ms | 15.906 ms | 24.125 ms | 22.052 ms | 19.300 ms |
+| First drawing | 34.301 ms | 35.926 ms | 63.130 ms | 57.164 ms | 64.446 ms |
+| App discovery and indexing | 644.850 ms | 594.531 ms | 313.225 ms | 1,240.052 ms | 771.323 ms |
+| App change check · median | 5.569 ms | — | — | — | — |
+| Executable | 705.0 KiB | 688.0 KiB | 959.0 KiB | 896.5 KiB | 796.0 KiB |
+| Idle private memory | 3.89 MiB | 3.87 MiB | 3.90 MiB | 5.04 MiB | 8.21 MiB |
+| Idle working set | 22.23 MiB | 21.94 MiB | 24.32 MiB | 25.34 MiB | 37.24 MiB |
 
 The v0.4.0 UI figures above come from an unlocked rerun. Search, discovery and memory were measured while locked. Full results include both UI runs.
+
+**v0.5.1 ran while locked.** Its drawing figures exclude foreground delivery. Compare those with the locked v0.4.0 run in the full results.
 
 File timings exclude the typing delay. Drawing ends at the GDI flush. Desktop load and app catalogs vary between runs. [All percentiles and raw timings](benchmarks/README.md) · [Download CSV](benchmarks/history.csv)
 <!-- kite-performance:end -->

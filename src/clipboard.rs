@@ -28,6 +28,8 @@ pub const PERIODS: [(&str, Option<u64>); 4] = [
 struct Entry {
     id: u64,
     text: String,
+    folded: Option<Box<str>>,
+    preview: Item,
     at: Instant,
 }
 #[derive(Default)]
@@ -51,7 +53,20 @@ impl Clips {
         }
         self.items.retain(|entry| entry.text != text);
         self.next = self.next.wrapping_add(1);
+        // Keep derived text in the same expiring entry. Already lowercase clips
+        // need only the original buffer, even for a full 8K-unit copy.
+        let folded = text.to_lowercase();
+        let folded = (folded != text).then(|| folded.into_boxed_str());
+        let label: String = text
+            .trim()
+            .chars()
+            .take(150)
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .collect();
+        let preview = Item::new(&label, &self.next.to_string(), Kind::Clip, "");
         self.items.push_front(Entry {
+            preview,
+            folded,
             id: self.next,
             text,
             at: Instant::now(),
@@ -83,17 +98,15 @@ impl Clips {
         let needle = q.trim().to_lowercase();
         self.items
             .iter()
-            .filter(|entry| needle.is_empty() || entry.text.to_lowercase().contains(&needle))
-            .map(|entry| {
-                let label: String = entry
-                    .text
-                    .trim()
-                    .chars()
-                    .take(150)
-                    .map(|c| if c.is_control() { ' ' } else { c })
-                    .collect();
-                Item::new(&label, &entry.id.to_string(), Kind::Clip, "")
+            .filter(|entry| {
+                needle.is_empty()
+                    || entry
+                        .folded
+                        .as_deref()
+                        .unwrap_or(&entry.text)
+                        .contains(&needle)
             })
+            .map(|entry| entry.preview.clone())
             .collect()
     }
 }
@@ -247,6 +260,17 @@ mod tests {
         assert_eq!(c.lookup(&rows[0].target), Some(text.as_str()));
         assert!(rows[0].name.chars().count() <= 150);
         assert_ne!(c.search(":quit")[0].target, ":quit");
+    }
+    #[test]
+    fn cached_search_matches_case_and_full_text() {
+        let mut clips = Clips::default();
+        clips.insert(format!("{} École TOMORROW", "🙂".repeat(180)));
+        clips.insert("test\r\nentry".into());
+        assert_eq!(clips.search("écoLE").len(), 1);
+        assert_eq!(clips.search("tomorrow").len(), 1);
+        assert_eq!(clips.search("TEST")[0].name, "test  entry");
+        clips.delete(&clips.search("tomorrow")[0].target);
+        assert!(clips.search("école").is_empty());
     }
     #[test]
     fn retention_and_limits() {

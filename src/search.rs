@@ -92,10 +92,19 @@ pub struct Item {
     pub kind: Kind,
     pub usage: Usage,
     pub binding: Option<Arc<Binding>>,
+    letters: u64,
     key: String,
     alias: String,
     initials: String,
     default_rank: i32,
+}
+
+// Folding bytes into 64 buckets can admit false positives. A missing bit,
+// however, rules out every prefix, substring, initials or subsequence hit.
+#[inline]
+pub(crate) fn letters(s: &str) -> u64 {
+    s.bytes()
+        .fold(0u64, |bits, b| bits | 1u64.wrapping_shl(b as u32))
 }
 
 impl Item {
@@ -129,11 +138,15 @@ impl Item {
             kind,
             usage: Usage::default(),
             binding: None,
+            letters: letters(&key) | letters(alias),
             key,
             alias: alias.into(),
             initials,
             default_rank,
         }
+    }
+    pub(crate) fn normalized_name(&self) -> &str {
+        &self.key
     }
     pub fn verb(&self) -> &'static str {
         match self.kind {
@@ -152,8 +165,11 @@ impl Item {
     pub fn pinnable(&self) -> bool {
         matches!(self.kind, Kind::App | Kind::Folder | Kind::Command)
     }
-    fn score(&self, q: &str) -> Option<i32> {
-        if let Some(binding) = &self.binding {
+    #[inline]
+    fn score(&self, q: &str, mask: u64) -> Option<i32> {
+        if let Some(binding) = &self.binding
+            && mask & !binding.letters == 0
+        {
             let mut prefix = false;
             for alias in &binding.aliases {
                 if alias == q {
@@ -164,6 +180,9 @@ impl Item {
             if prefix && self.key != q {
                 return Some(9000);
             }
+        }
+        if mask & !self.letters != 0 {
+            return None;
         }
         if self.key == q {
             return Some(10000);
@@ -177,7 +196,15 @@ impl Item {
         {
             return Some(8200 - len);
         }
-        if let Some(pos) = self.key.find(q) {
+        let pos = if q.len() == 1 {
+            self.key
+                .as_bytes()
+                .iter()
+                .position(|&c| c == q.as_bytes()[0])
+        } else {
+            self.key.find(q)
+        };
+        if let Some(pos) = pos {
             let boundary = matches!(self.key.as_bytes()[pos - 1], b' ' | b'-' | b'.' | b'_');
             return Some(if boundary { 7300 } else { 6400 } - len - pos as i32);
         }
@@ -191,6 +218,9 @@ impl Item {
         }
         if self.initials.starts_with(q) {
             return Some(5700 - len);
+        }
+        if q.len() == 1 || q.len() > self.key.len() {
+            return None;
         }
         // Greedy subsequence with bonuses for adjacency and word starts.
         let mut wanted = q.chars();
@@ -375,36 +405,59 @@ fn custom_alias_beats_pinned_exact_name_and_respects_scope() {
 }
 
 pub const LIMIT: usize = 100;
+
+#[inline]
+fn allowed(item: &Item, scope: Scope) -> bool {
+    match scope {
+        Scope::Apps => item.kind == Kind::App,
+        Scope::Tools => item.kind != Kind::App,
+        _ => true,
+    }
+}
+
+fn best<K: Ord>(mut hits: Vec<(std::cmp::Reverse<K>, usize)>) -> Vec<usize> {
+    if hits.len() > LIMIT {
+        hits.select_nth_unstable(LIMIT);
+        hits.truncate(LIMIT);
+    }
+    hits.sort_unstable();
+    hits.into_iter().map(|(_, i)| i).collect()
+}
+
 pub fn rank(items: &[Item], query: &str, scope: Scope) -> Vec<usize> {
-    let q = query.trim().to_lowercase();
-    let mut matches = Vec::with_capacity(128);
-    for (i, item) in items.iter().enumerate() {
-        if (scope == Scope::Apps && item.kind != Kind::App)
-            || (scope == Scope::Tools && item.kind == Kind::App)
+    use std::cmp::Reverse;
+    let q = query.trim();
+    if q.is_empty() {
+        let mut hits = Vec::with_capacity(items.len());
+        for (i, item) in items
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| allowed(item, scope))
         {
+            let u = &item.usage;
+            // Pins stay ahead of every launch count. A recently used folder
+            // cannot displace a frequently launched app on the home screen.
+            let frequency = if item.kind == Kind::App { u.count } else { 0 };
+            let weight = (u.pinned, frequency, u.count > 0, u.last, item.default_rank);
+            hits.push((Reverse(weight), i));
+        }
+        return best(hits);
+    }
+    let q = q.to_lowercase();
+    let mask = letters(&q);
+    let mut hits = Vec::with_capacity(128);
+    for (i, item) in items.iter().enumerate() {
+        if !allowed(item, scope) {
             continue;
         }
-        let u = &item.usage;
-        let score = if q.is_empty() {
-            i32::from(u.pinned) * 10000 + if u.count > 0 { 1000 } else { item.default_rank }
-        } else if let Some(s) = item.score(&q) {
-            s + i32::from(u.pinned) * 150 + u.count.min(30) as i32 * 4
-        } else {
+        let Some(s) = item.score(&q, mask) else {
             continue;
         };
-        matches.push((
-            std::cmp::Reverse(score),
-            std::cmp::Reverse(u.last),
-            std::cmp::Reverse(item.default_rank),
-            i,
-        ));
+        let u = &item.usage;
+        let score = s + i32::from(u.pinned) * 150 + u.count.min(30) as i32 * 4;
+        hits.push((Reverse((score, u.last, item.default_rank)), i));
     }
-    if matches.len() > LIMIT {
-        matches.select_nth_unstable(LIMIT);
-        matches.truncate(LIMIT);
-    }
-    matches.sort_unstable();
-    matches.into_iter().map(|a| a.3).collect()
+    best(hits)
 }
 
 pub const PROVIDERS: [(&str, &str); 3] = [
@@ -458,6 +511,106 @@ mod tests {
         }
         assert!(rank(&items, "downloads", Scope::Apps).is_empty());
         assert!(rank(&items, "chrome", Scope::Tools).is_empty());
+    }
+    #[test]
+    fn home_respects_pins_frequency_recency_and_exact_matches() {
+        let apps = vec![
+            ("Zen".into(), "zen".into()),
+            ("Editor".into(), "editor".into()),
+            ("Zen Backup".into(), "backup".into()),
+        ];
+        let stats = History::from([
+            (
+                "zen".into(),
+                Usage {
+                    count: 32,
+                    last: 900,
+                    pinned: false,
+                },
+            ),
+            (
+                "editor".into(),
+                Usage {
+                    count: 74,
+                    last: 200,
+                    pinned: false,
+                },
+            ),
+            (
+                "backup".into(),
+                Usage {
+                    count: 74,
+                    last: 100,
+                    pinned: false,
+                },
+            ),
+            (
+                "shell:Downloads".into(),
+                Usage {
+                    count: 900,
+                    last: 5000,
+                    pinned: false,
+                },
+            ),
+            (
+                ":find".into(),
+                Usage {
+                    count: 0,
+                    last: 0,
+                    pinned: true,
+                },
+            ),
+        ]);
+        let items = catalog(&apps, &stats);
+        let top = |q, scope| {
+            rank(&items, q, scope)
+                .into_iter()
+                .take(4)
+                .map(|i| items[i].target.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(top("", Scope::All), [":find", "editor", "backup", "zen"]);
+        assert_eq!(&top("  ", Scope::Apps)[..3], ["editor", "backup", "zen"]);
+        assert_eq!(top("Zen", Scope::All)[0], "zen");
+    }
+    #[test]
+    fn mask_matches_unfiltered_scoring() {
+        let mut items = catalog(
+            &vec![
+                ("Élan 東京".into(), "tokyo".into()),
+                ("Visual Studio Code".into(), "editor".into()),
+            ],
+            &History::new(),
+        );
+        items[0].binding = Some(
+            Binding::parse("東京 docs, my notes, launch", None)
+                .unwrap()
+                .into(),
+        );
+        for item in &items {
+            for term in [
+                "Él",
+                "京",
+                "é東",
+                "s",
+                "d",
+                "vsc",
+                "my n",
+                "tokyo",
+                "東京 doc",
+                "ç",
+                "config",
+                "blue",
+                "!",
+                "unit",
+            ]
+            .into_iter()
+            .chain([item.name.as_str()])
+            {
+                let q = term.to_lowercase();
+                assert_eq!(item.score(&q, letters(&q)), item.score(&q, 0), "{q}");
+            }
+        }
     }
     #[test]
     fn pin_and_limit() {

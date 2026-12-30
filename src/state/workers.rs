@@ -102,7 +102,7 @@ impl Lookup {
                 id,
                 query: query.into(),
                 filters: filters.clone(),
-                wait: Duration::from_millis(if files_only { 40 } else { 90 }),
+                wait: Duration::from_millis(if files_only { 24 } else { 55 }),
             })
             .is_ok();
     }

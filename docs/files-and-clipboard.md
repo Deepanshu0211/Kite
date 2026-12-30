@@ -13,7 +13,7 @@ Open Kite with the Windows key, then use **Ctrl+F** for indexed search or **Ctrl
 
 Search uses the local Windows Search index. Locations outside that index, hidden and system entries, and paths under `AppData`, `.git`, `node_modules`, `$Recycle.Bin` and `System Volume Information` do not appear in indexed results. Search checks names, not file contents. For ordinary words the first pass tries indexed word prefixes. If no usable result remains, or the query includes punctuation, it tries a literal substring. Each pass requests up to 128 candidates and returns at most 60 after filtering. Common queries may omit matches.
 
-File lookup runs on a background worker. It waits 40 ms in Files or 90 ms in All after the last edit. A new query invalidates earlier work. A provider call already in progress may finish, but its stale results are discarded. After 15 seconds of inactivity Kite releases the search connection. If Windows Search is unavailable, use `~\` or an absolute path like `C:\Windows\` to browse a directory.
+File lookup runs on a background worker. It waits 24 ms in Files or 55 ms in All after the last edit. A new query invalidates earlier work. A provider call already in progress may finish, but its stale results are discarded. After 15 seconds of inactivity Kite releases the search connection. If Windows Search is unavailable, use `~\` or an absolute path like `C:\Windows\` to browse a directory.
 
 ## Clipboard history
 

@@ -7,32 +7,61 @@ The snapshots below measure Kite release builds on Windows x64. No competing lau
 
 Windows x64 release measurements. A dash means the feature was unavailable. The first drawing and indexing times are single observations. Idle memory was sampled five seconds after launch.
 
-| Metric | [v0.5.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.0) | [v0.4.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.4.0) | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
-| --- | ---: | ---: | ---: | ---: |
-| Apps / local entries | 208 / 240 | 209 / 235 | 209 / 234 | 209 / 230 |
-| UI session | Interactive | Interactive | Interactive | Interactive |
-| Rank local catalog · median | 23.3 µs | 14.9 µs | 23.5 µs | 22.1 µs |
-| Rank 10,000 entries · median | 0.781 ms | 0.434 ms | 0.929 ms | 0.836 ms |
-| Indexed file lookup · median | 10.194 ms | 7.834 ms | 16.813 ms | — |
-| Filter 50 sample clips · median | 66.3 µs | 32.6 µs | 68.5 µs | — |
-| Rank 1,000 items with 2,000 aliases · median | 75.3 µs | 39.2 µs | — | — |
-| Filter 50 window titles · median | 4.7 µs | — | — | — |
-| Resolve URL from 100 quicklinks · median | 1.4 µs | — | — | — |
-| Filter 1,000 snippets · median | 93.9 µs | — | — | — |
-| Search Files hotkey to drawing · median | 15.873 ms | 23.665 ms | — | — |
-| Edit to drawing · median | 1.974 ms | 3.513 ms | 2.254 ms | 3.362 ms |
-| Reopen to drawing · median | 15.906 ms | 24.125 ms | 22.052 ms | 19.300 ms |
-| First drawing | 35.926 ms | 63.130 ms | 57.164 ms | 64.446 ms |
-| App discovery and indexing | 594.531 ms | 313.225 ms | 1,240.052 ms | 771.323 ms |
-| Executable | 688.0 KiB | 959.0 KiB | 896.5 KiB | 796.0 KiB |
-| Idle private memory | 3.87 MiB | 3.90 MiB | 5.04 MiB | 8.21 MiB |
-| Idle working set | 21.94 MiB | 24.32 MiB | 25.34 MiB | 37.24 MiB |
+| Metric | [v0.5.1](https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.1) | [v0.5.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.0) | [v0.4.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.4.0) | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Apps / local entries | 209 / 241 | 208 / 240 | 209 / 235 | 209 / 234 | 209 / 230 |
+| UI session | Locked | Interactive | Interactive | Interactive | Interactive |
+| Rank local catalog · median | 6.2 µs | 23.3 µs | 14.9 µs | 23.5 µs | 22.1 µs |
+| Rank 10,000 entries · median | 0.185 ms | 0.781 ms | 0.434 ms | 0.929 ms | 0.836 ms |
+| Indexed file lookup · median | 4.507 ms | 10.194 ms | 7.834 ms | 16.813 ms | — |
+| Filter 50 sample clips · median | 9.8 µs | 66.3 µs | 32.6 µs | 68.5 µs | — |
+| Rank 1,000 items with 2,000 aliases · median | 3.8 µs | 75.3 µs | 39.2 µs | — | — |
+| Filter 50 window titles · median | 2.7 µs | 4.7 µs | — | — | — |
+| Resolve URL from 100 quicklinks · median | 1.4 µs | 1.4 µs | — | — | — |
+| Filter 1,000 snippets · median | 26.8 µs | 93.9 µs | — | — | — |
+| Search Files hotkey to drawing · median | 5.375 ms | 15.873 ms | 23.665 ms | — | — |
+| Edit to drawing · median | 1.373 ms | 1.974 ms | 3.513 ms | 2.254 ms | 3.362 ms |
+| Reopen to drawing · median | 5.365 ms | 15.906 ms | 24.125 ms | 22.052 ms | 19.300 ms |
+| First drawing | 34.301 ms | 35.926 ms | 63.130 ms | 57.164 ms | 64.446 ms |
+| App discovery and indexing | 644.850 ms | 594.531 ms | 313.225 ms | 1,240.052 ms | 771.323 ms |
+| App change check · median | 5.569 ms | — | — | — | — |
+| Executable | 705.0 KiB | 688.0 KiB | 959.0 KiB | 896.5 KiB | 796.0 KiB |
+| Idle private memory | 3.89 MiB | 3.87 MiB | 3.90 MiB | 5.04 MiB | 8.21 MiB |
+| Idle working set | 22.23 MiB | 21.94 MiB | 24.32 MiB | 25.34 MiB | 37.24 MiB |
 
 The v0.4.0 UI figures above come from an unlocked rerun. Search, discovery and memory were measured while locked. Full results include both UI runs.
+
+**v0.5.1 ran while locked.** Its drawing figures exclude foreground delivery. Compare those with the locked v0.4.0 run in the full results.
 
 [Download exact nanoseconds and bytes](history.csv)
 
 ## Full results
+
+### v0.5.1 · 209 apps, 241 entries
+
+13th Gen Intel(R) Core(TM) i5-13420H · Microsoft Windows 11 Home Single Language 10.0.26300 x64 · 100% scale · Rust 1.98.1
+
+| Measurement | Samples | Median or single value | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| [Rank local catalog](v0.5.1/local.csv) | 10,000 | 6.2 µs | 17.3 µs | 18.4 µs |
+| [Rank 10,000 entries](v0.5.1/expanded.csv) | 2,000 | 0.185 ms | 0.555 ms | 0.629 ms |
+| [Indexed file lookup](v0.5.1/indexed.csv) | 25 | 4.507 ms | 10.977 ms | 16.882 ms |
+| [Filter 50 sample clips](v0.5.1/history.csv) | 2,000 | 9.8 µs | 11.4 µs | 12.3 µs |
+| [Rank 1,000 items with 2,000 aliases](v0.5.1/aliases.csv) | 2,000 | 3.8 µs | 8.4 µs | 19.7 µs |
+| [Filter 50 window titles](v0.5.1/windows.csv) | 2,000 | 2.7 µs | 7.1 µs | 7.4 µs |
+| [Resolve URL from 100 quicklinks](v0.5.1/quicklinks.csv) | 2,000 | 1.4 µs | 1.8 µs | 1.9 µs |
+| [Filter 1,000 snippets](v0.5.1/snippets.csv) | 2,000 | 26.8 µs | 90.1 µs | 105.1 µs |
+| [Search Files hotkey to drawing](v0.5.1/command.csv) | 25 | 5.375 ms | 7.093 ms | 7.932 ms |
+| [Edit to drawing](v0.5.1/typing.csv) | 120 | 1.373 ms | 2.808 ms | 4.040 ms |
+| [Reopen to drawing](v0.5.1/reopen.csv) | 25 | 5.365 ms | 5.972 ms | 7.363 ms |
+| [First drawing](v0.5.1/first_frame.csv) | 1 | 34.301 ms | — | — |
+| [App discovery and indexing](v0.5.1/discovery.csv) | 1 | 644.850 ms | — | — |
+| [App change check](v0.5.1/validation.csv) | 25 | 5.569 ms | 6.837 ms | 7.232 ms |
+| [Executable](v0.5.1/build.json) | 1 | 705.0 KiB | — | — |
+| [Idle private memory](v0.5.1/build.json) | 1 | 3.89 MiB | — | — |
+| [Idle working set](v0.5.1/build.json) | 1 | 22.23 MiB | — | — |
+
+[Build metadata](v0.5.1/build.json) · SHA-256 `da31515eee143bb4fa53d416d5f69d6395f31bc04a468b8d3f3346bc574a7272`
 
 ### v0.5.0 · 208 apps, 240 entries
 
@@ -124,6 +153,43 @@ Intel Core i5-13420H · Windows 11 Home 10.0.26300 x64 · 100% scale · Rust 1.9
 [Build metadata](windows-x64/build.json) · SHA-256 `6703ef4ce08d224be4e2275643859711a088b9e822ae9326f251f712400bfdb0`
 <!-- kite-performance:end -->
 
+## Comparing 0.5.1 with 0.4.0
+
+**The five shared search medians improved.** The full app scan, reopening and the direct Files command took longer in the saved release runs. Edit time tied. Tail latency also varied. For example, ranking 10,000 items took 502.4 µs at p95 on v0.4.0 and 554.5 µs on v0.5.1.
+
+For a like-for-like UI comparison, these values use the original **locked** samples in [history.csv](history.csv). The main table uses the separate interactive v0.4.0 rerun. Windows was locked for v0.5.1, so this run could not check foreground shortcut delivery or focus.
+
+| From message to drawing, median | v0.4.0 locked | v0.5.1 locked |
+| --- | ---: | ---: |
+| Reopen | 4.096 ms | 5.365 ms |
+| Search Files shortcut | 4.893 ms | 5.375 ms |
+| Edit | 1.373 ms | 1.373 ms |
+
+### Six paired runs on the same PC
+
+To check whether background activity alone explained the results, we repeated the non-UI tests in six pairs on the same locked Windows desktop. Each pair ran both release-mode `latency.exe` binaries, alternating which ran first. Each column shows the median of six per-run medians, or six single observations for full discovery. For these six-run summaries the middle two values are averaged. The release snapshots above remain unchanged.
+
+| Workload | v0.4.0 | v0.5.1 |
+| --- | ---: | ---: |
+| Local ranking | 22.55 µs | 6.15 µs |
+| Rank 10,000 | 817.20 µs | 177.30 µs |
+| Indexed file lookup | 11.017 ms | 4.462 ms |
+| Filter 50 clips | 68.35 µs | 9.95 µs |
+| Rank 2,000 aliases | 83.75 µs | 3.50 µs |
+| Full discovery and indexing | 602.870 ms | 637.389 ms |
+
+The full scan was about 5.7% slower in this comparison. Shell enumeration depends on installed apps, Windows caches and system load. Each version builds its own catalog. File search was faster in five of the six pairs. These tests leave OS caches intact.
+
+[All 12 observations in nanoseconds](paired-040-051.csv) · [Comparison script](compare.py)
+
+To repeat this comparison, build `cargo build --release --locked --bin latency` in separate checkouts of both tags. Run `python -B benchmarks/compare.py path/to/v040/latency.exe path/to/v051/latency.exe` with the actual paths. The script outputs one row per process and leaves release data alone.
+
+### What changed
+
+- **Automatic refresh.** A background check reads Start Menu shortcut metadata and package registration metadata. Unchanged, recent catalogs can skip a rebuild. Kite falls back to a full scan when metadata changes, is unavailable or the last full scan is at least an hour old at the next check. Use **Refresh Applications** to force a scan after an installation or if an update is missed.
+- **Timing the check.** The new validation timer samples the metadata check 25 times after an initial read. All 25 matched the initial value on the release PC. The 5.569 ms median excludes loading the saved catalog and rebuilding it. The discovery timer still calls Windows Shell and builds the in-memory index from scratch.
+- **Search.** A precomputed character mask skips impossible matches. Clipboard previews and lowercase text are prepared at capture time. Filtering excludes capture. File results are retrieved in batches, and the typing delay outside the provider timer is now 24 ms in Files and 55 ms in All.
+
 ## Interpreting the 0.3.0 run
 
 The window reopened 2.75 ms later at the median than in the 0.2.0 sample. The median time from edit to drawing fell by 1.11 ms. The 10,000-entry ranking run had slower tail latencies. These are single runs on a shared desktop, so the differences cannot be attributed solely to the new features.
@@ -202,7 +268,7 @@ This leaves Kite running in the tray. The separate `open_calculator` integration
 The release tools use PowerShell, Python 3.10 or later with the standard library, and the GitHub CLI. The interactive Windows measurements run on the release machine. The reporting scripts add no code to the launcher.
 
 1. After bumping the app version, run `./benchmarks/record.ps1` from a PowerShell prompt with Kite closed. This builds and measures Kite, captures an idle memory sample and generates the reports. It refuses to replace an existing version. Use `run.ps1` for experiments.
-2. Review the new version directory, both READMEs and `benchmarks/history.csv`. Run `python -B benchmarks/test_report.py` and `python benchmarks/report.py --check`. Commit and push the results with the update. To regenerate the reports from saved data, run `python benchmarks/report.py`.
+2. Review the new version directory, both READMEs, `benchmarks/history.csv` and the website data in `docs/performance.js`. Run `python -B benchmarks/test_report.py` and `python benchmarks/report.py --check`. Commit and push the results with the update. To regenerate the reports from saved data, run `python benchmarks/report.py`.
 3. Publish the measured executable and checksum under its matching version tag. Then run `python benchmarks/report.py --publish` to refresh the history in every release description. This checks the public tags, asset sizes and SHA-256 digests against the saved records. It keeps the release text outside the generated sections.
 
 The original v0.2.0 samples retain their `windows-x64` directory to keep existing links working. Later releases use versioned directories. Each version has a `build.json` containing its catalog sizes, machine details, executable hash and byte counts.
