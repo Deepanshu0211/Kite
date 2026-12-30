@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kite — a 959 KiB Windows launcher built in Rust</title>
+<title>Kite — a 688 KiB Windows launcher built in Rust</title>
 <meta name="description" content="Tap Windows to launch apps, search files and run commands. Give any app a hotkey or alias. Try Kite in your browser or download the portable Windows 11 launcher.">
 <meta name="theme-color" content="#151517">
-<meta property="og:title" content="Kite — a 959 KiB Windows launcher">
+<meta property="og:title" content="Kite — a 688 KiB Windows launcher">
 <meta property="og:description" content="Tap Windows to open Kite. Keep Win+E. Try the interactive demo and download the native Rust launcher.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://deepanshu0211.github.io/Kite/share.png">
-<meta property="og:image:alt" content="Kite, a 959 KiB Windows launcher with custom hotkeys and aliases">
+<meta property="og:image:alt" content="Kite, a 688 KiB Windows launcher with custom hotkeys and aliases">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://deepanshu0211.github.io/Kite/">
 <script type="application/ld+json">
@@ -20,12 +20,12 @@
   "name": "Kite",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "Windows 11 x64",
-  "softwareVersion": "0.4.0",
-  "fileSize": "959 KiB",
+  "softwareVersion": "0.5.0",
+  "fileSize": "688 KiB",
   "url": "https://deepanshu0211.github.io/Kite/",
   "downloadUrl": "https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe",
-  "screenshot": "https://deepanshu0211.github.io/Kite/shortcuts.png",
-  "description": "A native Rust launcher for Windows with custom shortcuts, indexed file search and opt-in clipboard history."
+  "screenshot": "https://deepanshu0211.github.io/Kite/settings.png",
+  "description": "A native Rust launcher for Windows with window switching, quicklinks, snippets, shortcuts and indexed file search."
 }
 </script>
 <link rel="icon" href="kite.svg">
@@ -46,10 +46,10 @@
   <section class="hero">
     <h1>Tap <a class="keycap" href="#demo" aria-label="Windows key. Try the demo"><span><svg viewBox="0 0 42 42" aria-hidden="true"><path fill="currentColor" d="M1 1h19v19H1zm21 0h19v19H22zM1 22h19v19H1zm21 0h19v19H22z"/></svg> Win</span></a> for Kite.</h1>
     <div class="pitch">
-      <p>A 959 KiB launcher for Windows 11, built in Rust. Open apps, find files and run commands from your keyboard. Win+E still opens Explorer.</p>
+      <p>A 688 KiB launcher for Windows 11, built in Rust. Open apps, switch windows and paste saved text from your keyboard. Win+E still opens Explorer.</p>
       <div class="download">
         <a class="button" href="https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Download for Windows</a>
-        <a href="https://github.com/Deepanshu0211/Kite/releases/latest" class="minor">v0.4.0 · x64 · Portable, unsigned EXE</a>
+        <a href="https://github.com/Deepanshu0211/Kite/releases/latest" class="minor">v0.5.0 · x64 · Portable, unsigned EXE</a>
       </div>
     </div>
   </section>
@@ -57,7 +57,7 @@
     <div class="pair">
       <div>
         <h2>Try a shortcut.</h2>
-        <p>Type <button data-query="seek">seek</button> to open file search with an alias, <button data-query="clip">clip</button> for clipboard history, or <button data-query="42*8">42*8</button> to calculate. Press Enter to explore.</p>
+        <p>Try <button data-query="gh rust">gh rust</button> for GitHub, <button data-query=";sig">;sig</button> for a saved signature, or <button data-query="windows">windows</button> to switch tasks. Press Enter to explore.</p>
         <p class="note">This browser demo uses sample data. Your apps, files and clipboard stay private.</p>
       </div>
       <div class="palette">
@@ -74,47 +74,47 @@
   </section>
   <section class="pair" id="keys">
     <div>
-      <h2>Name your shortcut.</h2>
-      <p>Select an app or command in Kite and press <strong>Ctrl+E</strong>. Add aliases or press <strong>Tab</strong> to record a global hotkey. Press Enter to save.</p>
-      <p>Now you can go straight to file search with a single shortcut, even when Kite is hidden.</p>
-      <a class="link" href="https://github.com/Deepanshu0211/Kite/blob/main/docs/custom-shortcuts.md">Read the shortcut guide ↗</a><br>
+      <h2>Make it yours.</h2>
+      <p>Open Kite and press <strong>Ctrl+,</strong> to customize your shortcuts, search provider, startup behavior and appearance.</p>
+      <p>Press <strong>Ctrl+W</strong> to switch windows, <strong>Ctrl+L</strong> for quicklinks or <strong>Ctrl+S</strong> to insert a snippet. Each command can have its own global hotkey.</p>
+      <a class="link" href="https://github.com/Deepanshu0211/Kite/blob/main/docs/workflows.md">Explore the new features ↗</a><br>
       <a class="link" href="Kite-demo.mp4">Watch the short demo ↗</a>
     </div>
     <div class="gallery">
       <div class="screens" aria-live="polite">
-        <img class="shot" width="656" height="456" loading="lazy" src="shortcuts.png" alt="Kite's shortcut editor. Search Files has aliases seek and docs and a Ctrl+Alt+D hotkey.">
-        <img class="shot" hidden width="656" height="456" loading="lazy" src="files.png" alt="Sample project files and their parent folders in Kite.">
-        <img class="shot" hidden width="656" height="456" loading="lazy" src="clips.png" alt="A searchable text history with sample entries.">
-        <img class="shot" hidden width="656" height="456" loading="lazy" src="privacy.png" alt="Clipboard settings with opt-in, retention and exclusions.">
+        <img class="shot" width="816" height="552" loading="lazy" src="settings.png" alt="Kite Settings with startup, accent, icon and position controls.">
+        <img class="shot" hidden width="656" height="456" loading="lazy" src="switcher.png" alt="Kite lists open windows by title.">
+        <img class="shot" hidden width="816" height="552" loading="lazy" src="settings-links.png" alt="Quicklinks with keywords for GitHub, YouTube and Google Maps.">
+        <img class="shot" hidden width="816" height="552" loading="lazy" src="settings-snippet.png" alt="The snippet editor with a sample email signature.">
       </div>
       <div class="choices" role="group" aria-label="Kite screenshots">
-        <button aria-pressed="true">Hotkeys</button><button aria-pressed="false">Files</button><button aria-pressed="false">History</button><button aria-pressed="false">Privacy</button>
+        <button aria-pressed="true">Settings</button><button aria-pressed="false">Windows</button><button aria-pressed="false">Quicklinks</button><button aria-pressed="false">Snippets</button>
       </div>
     </div>
   </section>
   <section id="speed" class="pair">
     <div>
       <h2>How fast is it?</h2>
-      <p>Here’s what Kite 0.4.0 measured on one Windows 11 PC with a Core i5-13420H. Your app list and desktop load will affect the results.</p>
+      <p>Here’s what Kite 0.5.0 measured on one Windows 11 PC with a Core i5-13420H. Your app list and desktop load will affect the results.</p>
       <a class="link" href="https://github.com/Deepanshu0211/Kite/blob/main/benchmarks/README.md">Compare versions and raw samples ↗</a>
     </div>
     <div>
       <dl>
-        <div><dt>Rank 235 local entries</dt><dd>14.9 µs</dd></div>
-        <div><dt>Rank 1,000 apps with 2,000 aliases</dt><dd>39.2 µs</dd></div>
-        <div><dt>Type to redraw</dt><dd>3.51 ms</dd></div>
-        <div><dt>Reopen to redraw</dt><dd>24.13 ms</dd></div>
+        <div><dt>Rank 240 local entries</dt><dd>23.3 µs</dd></div>
+        <div><dt>Rank 1,000 apps with 2,000 aliases</dt><dd>75.3 µs</dd></div>
+        <div><dt>Type to redraw</dt><dd>1.97 ms</dd></div>
+        <div><dt>Reopen to redraw</dt><dd>15.91 ms</dd></div>
       </dl>
-      <p class="note">Medians from 10,000 local searches, 2,000 alias searches, 120 edits and 25 reopens. Ranking ran while locked. Drawing ran unlocked and ends at GDI flush.</p>
+      <p class="note">Medians from 10,000 local searches, 2,000 alias searches, 120 edits and 25 reopens. All four ran on an unlocked desktop. Drawing ends at GDI flush.</p>
     </div>
   </section>
   <section class="pair faq">
     <h2>Before you try it.</h2>
     <div>
-      <details open><summary>What happens to the Start menu?</summary><p>Windows alone opens Kite. Hold it with another key for normal Windows shortcuts. Ctrl+Esc opens Start. Change the launcher shortcut with Ctrl+comma, or quit Kite from its tray icon to restore the usual Windows key.</p></details>
-      <details><summary>Does it save my clipboard?</summary><p>Clipboard history is off by default. If you opt in, Kite stores up to 50 text entries in memory. Quitting clears them. File search uses the Windows Search index. The desktop app sends a query to Google only when you choose a web search.</p></details>
-      <details><summary>How do I install or remove it?</summary><p>Check the unsigned file against the <a href="https://github.com/Deepanshu0211/Kite/releases/latest">published checksum</a>. Put Kite.exe in a permanent folder and open it. To remove it, quit from the tray, delete the EXE and remove any shortcuts you created. Local settings live in %LOCALAPPDATA%\Kite.</p></details>
-      <details><summary>How does Kite compare with Raycast?</summary><p>Kite covers app launching, aliases, hotkeys, file search, calculations and text history. Snippets, quicklinks, extensions and window management are still on the <a href="https://github.com/Deepanshu0211/Kite/blob/main/ROADMAP.md">roadmap</a>.</p></details>
+      <details open><summary>What happens to the Start menu?</summary><p>Windows alone opens Kite. Hold it with another key for normal Windows shortcuts. Ctrl+Esc opens Start. Change the launcher shortcut in Settings → General → Open Kite, or quit Kite from its tray icon to restore the usual Windows key.</p></details>
+      <details><summary>Does it save my clipboard?</summary><p>Clipboard history is off by default. If you opt in, Kite stores up to 50 text entries in memory. Quitting clears them. File search uses the Windows Search index. A quicklink or web result opens in your browser. You can turn off web fallback. Saved snippets are plain text on your PC.</p></details>
+      <details><summary>How do I install or remove it?</summary><p>Check the unsigned file against the <a href="https://github.com/Deepanshu0211/Kite/releases/latest">published checksum</a>. Put Kite.exe in a permanent folder and open it. To remove it, disable Start at sign-in if enabled, quit from the tray, delete the EXE and remove any shortcuts you created. Local settings live in %LOCALAPPDATA%\Kite.</p></details>
+      <details><summary>How does Kite compare with Raycast?</summary><p>Kite covers app launching, aliases, hotkeys, file search, calculations, text history, snippets, quicklinks and window switching. Extensions and window layouts are still on the <a href="https://github.com/Deepanshu0211/Kite/blob/main/ROADMAP.md">roadmap</a>.</p></details>
     </div>
   </section>
 </main>

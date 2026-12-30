@@ -1,4 +1,5 @@
 //! Immediate-mode GDI drawing over a double buffer. Layout is in 96-DPI units.
+mod settings;
 use super::*;
 use crate::{native::wide, state::View};
 use kite::{search::Kind, shortcuts::PRESETS};
@@ -25,10 +26,20 @@ const ACCENT: u32 = rgb(0xff8977);
 const FONT: &str = "Segoe UI Variable Text";
 const ICON: &str = "Segoe Fluent Icons";
 
+pub fn accent(index: usize) -> u32 {
+    [
+        ACCENT,
+        rgb(0x80c5ff),
+        rgb(0x7ce4bc),
+        rgb(0xc8aaff),
+        rgb(0xf6ca70),
+    ][index]
+}
 pub struct Canvas {
+    pub accent: u32,
     pub scale: f32,
     pub input: HFONT,
-    normal: HFONT,
+    pub normal: HFONT,
     bold: HFONT,
     meta: HFONT,
     small: HFONT,
@@ -58,6 +69,7 @@ impl Canvas {
         };
         Self {
             scale,
+            accent: ACCENT,
             input: font(FONT, 19, 400),
             normal: font(FONT, 16, 400),
             bold: font(FONT, 16, 600),
@@ -77,7 +89,12 @@ impl Canvas {
             return;
         };
         unsafe {
-            let (w, h) = (self.px(WIDTH), self.px(HEIGHT));
+            let panel = name.starts_with("settings");
+            let (w, h) = if panel {
+                (self.px(state::settings::W), self.px(state::settings::H))
+            } else {
+                (self.px(WIDTH), self.px(HEIGHT))
+            };
             let info = BITMAPINFO {
                 bmiHeader: BITMAPINFOHEADER {
                     biSize: 40,
@@ -98,8 +115,23 @@ impl Canvas {
             SelectObject(dc, GetStockObject(NULL_PEN));
             SelectObject(dc, GetStockObject(DC_BRUSH));
             let frame = Frame { f: self, dc };
-            frame.draw(app);
-            if app.view == View::Main || app.view == View::Editor && app.draft.target.is_some() {
+            if panel {
+                frame.panel(app);
+                let p = app.panel.as_ref().unwrap();
+                if p.form.is_some() {
+                    for (i, &field) in p.fields.iter().enumerate() {
+                        let (x, y, _, _) = p.field_rect(i);
+                        SetViewportOrgEx(dc, self.px(x), self.px(y), null_mut());
+                        SendMessageW(field, WM_PRINTCLIENT, dc as usize, PRF_CLIENT as isize);
+                    }
+                }
+            } else {
+                frame.draw(app);
+            }
+            if !panel
+                && (app.view == View::Main
+                    || app.view == View::Editor && app.draft.target.is_some())
+            {
                 let (x, y) = if app.view == View::Editor {
                     (38, 121)
                 } else {
@@ -144,23 +176,26 @@ impl Canvas {
         }
     }
     pub fn paint(&self, app: &App) {
+        self.render(app.hwnd, WIDTH, HEIGHT, |frame| frame.draw(app));
+    }
+    fn render(&self, hwnd: HWND, width: i32, height: i32, draw: impl FnOnce(&Frame)) {
         unsafe {
             let mut ps = PAINTSTRUCT::default();
-            let dst = BeginPaint(app.hwnd, &mut ps);
+            let dst = BeginPaint(hwnd, &mut ps);
             let dc = CreateCompatibleDC(dst);
-            let (w, h) = (self.px(WIDTH), self.px(HEIGHT));
+            let (w, h) = (self.px(width), self.px(height));
             let bmp = CreateCompatibleBitmap(dst, w, h);
             let old = SelectObject(dc, bmp);
             SetBkMode(dc, TRANSPARENT as i32);
             SelectObject(dc, GetStockObject(NULL_PEN));
             SelectObject(dc, GetStockObject(DC_BRUSH));
             let frame = Frame { f: self, dc };
-            frame.draw(app);
+            draw(&frame);
             BitBlt(dst, 0, 0, w, h, dc, 0, 0, SRCCOPY);
             SelectObject(dc, old);
             DeleteObject(bmp);
             DeleteDC(dc);
-            EndPaint(app.hwnd, &ps);
+            EndPaint(hwnd, &ps);
         }
     }
 }
@@ -304,7 +339,7 @@ impl Frame<'_> {
                     state::Action::Web => "\u{e774}",
                     state::Action::Help => "\u{e897}",
                     state::Action::Hotkey => "\u{e765}",
-                    state::Action::Edit => "\u{e70f}",
+                    state::Action::Customize | state::Action::Edit => "\u{e70f}",
                     state::Action::Pin => "\u{e718}",
                 };
                 self.label(mark, 19, y, 30, ROW, f.glyph, SUB, CENTER);
@@ -340,18 +375,30 @@ impl Frame<'_> {
             if a.folder.is_some() {
                 "Files"
             } else {
-                a.scope.label()
+                if a.snippet_mode() {
+                    "Snippets"
+                } else {
+                    a.scope.label()
+                }
             },
-            WIDTH - 109,
+            WIDTH - 146,
             0,
-            49,
+            86,
             62,
             f.meta,
             SUB,
             RIGHT,
         );
         self.key("Tab", WIDTH - 52, 21, 32);
-        let heading = if a.is_clips() {
+        let heading = if a.snippet_mode() {
+            "Saved snippets"
+        } else if a.scope == kite::search::Scope::Windows {
+            "Open windows"
+        } else if a.scope == kite::search::Scope::Links
+            || a.current().is_some_and(|i| i.kind == Kind::Quicklink)
+        {
+            "Quicklinks"
+        } else if a.is_clips() {
             "Clipboard history"
         } else if a.is_files() && a.folder.is_none() {
             "Indexed files and folders"
@@ -377,7 +424,16 @@ impl Frame<'_> {
                 RIGHT,
             );
         }
-        if a.is_clips() {
+        if a.special() || a.current().is_some_and(|i| i.kind == Kind::Quicklink) {
+            let tip = if a.scope == kite::search::Scope::Windows {
+                "Refresh   F5"
+            } else if a.scope == kite::search::Scope::All && !a.snippet_mode() {
+                "Edit   Ctrl + E"
+            } else {
+                "New   Ctrl + N     Edit   Ctrl + E"
+            };
+            self.label(tip, WIDTH - 278, 61, 253, 35, f.small, HINT, RIGHT);
+        } else if a.is_clips() {
             self.label(
                 "Settings   Ctrl + Shift + H",
                 WIDTH - 235,
@@ -412,7 +468,25 @@ impl Frame<'_> {
             );
         }
         if a.rows.is_empty() {
-            let (icon, msg, tip) = if a.is_clips() && a.clips.is_empty() {
+            let (icon, msg, tip) = if a.snippet_mode() {
+                (
+                    "\u{e8c8}",
+                    "No snippets found",
+                    "Press Ctrl + N to create a snippet",
+                )
+            } else if a.scope == kite::search::Scope::Windows {
+                (
+                    "\u{e737}",
+                    "No matching windows",
+                    "Try a different title or press F5 to refresh",
+                )
+            } else if a.scope == kite::search::Scope::Links {
+                (
+                    "\u{e71b}",
+                    "No quicklinks found",
+                    "Press Ctrl + N to create a quicklink",
+                )
+            } else if a.is_clips() && a.clips.is_empty() {
                 (
                     "\u{e77f}",
                     "No copied text yet",
@@ -466,6 +540,9 @@ impl Frame<'_> {
                 self.logo(icon.raw(), 23, y + 10, 24);
             } else {
                 let (mark, color) = match item.kind {
+                    Kind::Window => ("\u{e737}", 0x87bfff),
+                    Kind::Quicklink => ("\u{e71b}", 0x90ddcd),
+                    Kind::Snippet => ("\u{e8c8}", 0xd1b0ff),
                     Kind::Clip => ("\u{e77f}", 0xb7bbc3),
                     Kind::App => ("\u{e71d}", 0xb4b4b4),
                     Kind::Folder => ("\u{e8b7}", 0xffc75c),
@@ -546,11 +623,27 @@ impl Frame<'_> {
                     22,
                     ROW,
                     f.mini,
-                    ACCENT,
+                    self.f.accent,
                     CENTER,
                 );
             }
-            if bound.is_some() || i == a.selected || item.kind != Kind::App {
+            if matches!(item.kind, Kind::Snippet | Kind::Quicklink) {
+                let key = if item.kind == Kind::Snippet {
+                    format!(";{}", item.target)
+                } else {
+                    item.target.clone()
+                };
+                self.label(
+                    &key,
+                    WIDTH - 153,
+                    y - 1,
+                    127,
+                    ROW,
+                    f.meta,
+                    self.f.accent,
+                    RIGHT,
+                );
+            } else if bound.is_some() || i == a.selected || item.kind != Kind::App {
                 self.label(
                     if a.unavailable(item) {
                         "Hotkey inactive"
@@ -575,13 +668,21 @@ impl Frame<'_> {
         }
         self.logo(a.logo, 20, FOOT + 12, 22);
         if !a.notice.is_empty() {
-            self.label(&a.notice, 51, FOOT, 315, 46, f.meta, ACCENT, LEFT);
+            self.label(&a.notice, 51, FOOT, 315, 46, f.meta, self.f.accent, LEFT);
         } else {
             self.label("Kite", 49, FOOT, 43, 46, f.meta, SUB, LEFT);
         }
         if let Some(item) = a.current() {
             self.label(
-                item.verb(),
+                if item.kind == Kind::Snippet {
+                    if a.library().paste {
+                        "Paste Snippet"
+                    } else {
+                        "Copy Snippet"
+                    }
+                } else {
+                    item.verb()
+                },
                 WIDTH - 325,
                 FOOT,
                 130,
@@ -652,11 +753,11 @@ impl Frame<'_> {
                 WIDTH - 44,
                 52,
                 9,
-                if draft.recording { EDGE } else { ACCENT },
+                if draft.recording { EDGE } else { self.f.accent },
             );
             self.fill(23, 109, WIDTH - 46, 50, 8, BG);
         } else {
-            self.label("\u{e765}", 0, 83, WIDTH, 44, f.glyph, ACCENT, CENTER);
+            self.label("\u{e765}", 0, 83, WIDTH, 44, f.glyph, self.f.accent, CENTER);
             self.label(
                 "Choose how to open Kite",
                 0,
@@ -690,7 +791,7 @@ impl Frame<'_> {
             WIDTH - 44,
             55,
             9,
-            if draft.recording { ACCENT } else { LINE },
+            if draft.recording { self.f.accent } else { LINE },
         );
         self.fill(
             23,
@@ -711,7 +812,7 @@ impl Frame<'_> {
             28,
             55,
             f.glyph,
-            if draft.recording { ACCENT } else { SUB },
+            if draft.recording { self.f.accent } else { SUB },
             CENTER,
         );
         let label = if draft.recording {
@@ -730,7 +831,7 @@ impl Frame<'_> {
             55,
             f.normal,
             if draft.recording {
-                ACCENT
+                self.f.accent
             } else if draft.chord.is_some() {
                 TEXT
             } else {
@@ -762,7 +863,16 @@ impl Frame<'_> {
             );
         }
         if !draft.error.is_empty() {
-            self.label(&draft.error, 24, 327, WIDTH - 48, 44, f.meta, ACCENT, LEFT);
+            self.label(
+                &draft.error,
+                24,
+                327,
+                WIDTH - 48,
+                44,
+                f.meta,
+                self.f.accent,
+                LEFT,
+            );
         } else if draft.recording && aliases && draft.chord.is_some() {
             self.label(
                 "Backspace removes the hotkey",
@@ -802,7 +912,16 @@ impl Frame<'_> {
     fn manager(&self, a: &App) {
         let f = self.f;
         if a.rows.is_empty() {
-            self.label("\u{e765}", 0, 193, WIDTH, 36, f.glyph, ACCENT, CENTER);
+            self.label(
+                "\u{e765}",
+                0,
+                193,
+                WIDTH,
+                36,
+                f.glyph,
+                self.f.accent,
+                CENTER,
+            );
             self.label("No shortcuts yet", 0, 230, WIDTH, 34, f.bold, TEXT, CENTER);
             self.label(
                 "Select an app or command and press Ctrl + E",
@@ -836,7 +955,7 @@ impl Frame<'_> {
                     168,
                     ROW,
                     f.meta,
-                    if inactive { ACCENT } else { SUB },
+                    if inactive { self.f.accent } else { SUB },
                     RIGHT,
                 );
             }
@@ -908,7 +1027,7 @@ impl Frame<'_> {
                     if *value == "On" {
                         rgb(0x85e1bb)
                     } else if *value == "Enter to confirm" {
-                        ACCENT
+                        self.f.accent
                     } else {
                         SUB
                     },
@@ -941,7 +1060,16 @@ impl Frame<'_> {
                 self.highlight(a, i, y);
                 self.label(&key.to_string(), 26, y, 300, ROW, f.normal, TEXT, LEFT);
                 if a.key == Some(*key) {
-                    self.label("Active", WIDTH - 114, y, 88, ROW, f.meta, ACCENT, RIGHT);
+                    self.label(
+                        "Active",
+                        WIDTH - 114,
+                        y,
+                        88,
+                        ROW,
+                        f.meta,
+                        self.f.accent,
+                        RIGHT,
+                    );
                 }
             }
             let y = TOP + ROW * PRESETS.len() as i32;
@@ -955,22 +1083,25 @@ impl Frame<'_> {
                     254,
                     ROW,
                     f.meta,
-                    ACCENT,
+                    self.f.accent,
                     RIGHT,
                 );
             }
         } else {
             for (i, (title, key)) in [
                 ("Show or hide Kite", a.key_label().as_str()),
-                ("Search indexed files", "Ctrl + F"),
                 (
-                    "Clipboard history  /  Settings",
-                    "Ctrl + H  /  Ctrl + Shift + H",
+                    "Windows  /  Quicklinks  /  Snippets",
+                    "Ctrl + W  /  L  /  S",
                 ),
-                ("Edit hotkeys and aliases", "Ctrl + E"),
+                ("Files  /  Clipboard history", "Ctrl + F  /  Ctrl + H"),
+                (
+                    "Edit selection  /  New link or snippet",
+                    "Ctrl + E  /  Ctrl + N",
+                ),
                 ("Filters or browse a folder", "Tab"),
                 ("Pin or unpin the selected result", "Ctrl + P"),
-                ("Actions  /  Change hotkey", "Ctrl + K  /  Ctrl + ,"),
+                ("Actions  /  Settings", "Ctrl + K  /  Ctrl + ,"),
             ]
             .iter()
             .enumerate()
@@ -992,7 +1123,7 @@ impl Frame<'_> {
             400,
             46,
             f.meta,
-            ACCENT,
+            self.f.accent,
             LEFT,
         );
         self.label("Back", WIDTH - 121, FOOT, 54, 46, f.meta, TEXT, RIGHT);

@@ -23,6 +23,9 @@ TIMES = {
     "indexed": ("Indexed file lookup", 25, "ms"),
     "history": ("Filter 50 sample clips", 2000, "µs"),
     "aliases": ("Rank 1,000 items with 2,000 aliases", 2000, "\u00b5s"),
+    "windows": ("Filter 50 window titles", 2000, "\u00b5s"),
+    "quicklinks": ("Resolve URL from 100 quicklinks", 2000, "\u00b5s"),
+    "snippets": ("Filter 1,000 snippets", 2000, "\u00b5s"),
     "command": ("Search Files hotkey to drawing", 25, "ms"),
     "typing": ("Edit to drawing", 120, "ms"),
     "reopen": ("Reopen to drawing", 25, "ms"),
@@ -76,7 +79,8 @@ def read_build(path):
         require(record.get("desktop") in ("locked", "interactive"), "Unknown desktop mode")
     series = {k: n for k, (_, n, _) in TIMES.items()
               if (version(v) >= (0, 3, 0) or k not in ("indexed", "history"))
-              and (version(v) >= (0, 4, 0) or k not in ("aliases", "command"))}
+              and (version(v) >= (0, 4, 0) or k not in ("aliases", "command"))
+              and (version(v) >= (0, 5, 0) or k not in ("windows", "quicklinks", "snippets"))}
     actual = {p.stem for p in path.parent.glob("*.csv")}
     require(actual == set(series), f"Unexpected or missing series in {v}: {actual ^ set(series)}")
     record["results"] = {k: read_series(path.parent / f"{k}.csv", n) for k, n in series.items()}

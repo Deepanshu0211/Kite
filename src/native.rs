@@ -187,6 +187,7 @@ pub fn tray_menu(hwnd: HWND, key: &str) -> i32 {
     unsafe {
         let m = CreatePopupMenu();
         AppendMenuW(m, MF_STRING, 1, wide(&format!("Show Kite\t{key}")).as_ptr());
+        AppendMenuW(m, MF_STRING, 5, w!("Kite Settings"));
         AppendMenuW(m, MF_STRING, 2, w!("Change hotkey"));
         AppendMenuW(m, MF_STRING, 3, w!("Refresh applications"));
         AppendMenuW(m, MF_SEPARATOR, 0, null());
@@ -209,7 +210,7 @@ pub fn tray_menu(hwnd: HWND, key: &str) -> i32 {
     }
 }
 
-pub fn position(width: i32, height: i32) -> (f32, i32, i32) {
+pub fn position(width: i32, height: i32, centered: bool) -> (f32, i32, i32) {
     unsafe {
         let mut p = POINT::default();
         GetCursorPos(&mut p);
@@ -229,7 +230,8 @@ pub fn position(width: i32, height: i32) -> (f32, i32, i32) {
             .min((r.bottom - r.top - 16) as f32 / height as f32)
             .max(0.5);
         let x = r.left + (r.right - r.left - (width as f32 * scale) as i32) / 2;
-        let y = r.top + (r.bottom - r.top - (height as f32 * scale) as i32) * 2 / 5;
+        let gap = r.bottom - r.top - (height as f32 * scale) as i32;
+        let y = r.top + if centered { gap / 2 } else { gap * 2 / 5 };
         (scale, x, y)
     }
 }

@@ -31,5 +31,5 @@ The state tests exercise the decision to pass a gesture through. They do not lau
 - Tap Windows twice. Only Kite should show and hide.
 - Try Win+E, Win+D, Win+I, Win+R, Win+Tab, Win+Shift+S and a window snapping shortcut. Repeat with the other Windows key if available.
 - Release Windows first, then the other key, and try the reverse order. Kite should stay closed in both cases.
-- Change the shortcut with Ctrl+comma or quit from the tray. Tapping Windows should open Start again.
+- Use Ctrl+comma → General → Open Kite to change the shortcut or quit from the tray. Tapping Windows should open Start again.
 - If another program already binds the same key, choose a conventional shortcut and check the tray tooltip for the active choice.

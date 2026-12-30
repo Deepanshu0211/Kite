@@ -154,6 +154,11 @@ fn ui_latency() {
             commands,
         );
         drain();
+        with_app(|app| {
+            app.check_workflows();
+            true
+        });
+        drain();
         UI.with(|state| state.replace(None));
         DestroyWindow(hwnd);
     }

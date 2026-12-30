@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 //! Kite uses a single message-driven UI thread. Posted changes avoid re-entering
 //! mutable application state during synchronous Edit control notifications.
+mod desktop;
 mod native;
 mod paint;
 #[cfg(test)]
@@ -179,8 +180,15 @@ fn create() -> Option<HWND> {
 }
 
 fn dispatch(m: &MSG) {
+    if matches!(m.message, WM_KEYDOWN | WM_SYSKEYDOWN) && with_app(|a| a.panel_key(m)) {
+        return;
+    }
+
     if matches!(m.message, WM_KEYDOWN | WM_SYSKEYDOWN)
         && with_app(|app| {
+            if m.hwnd != app.hwnd && m.hwnd != app.edit {
+                return false;
+            }
             if app.view == state::View::Editor {
                 if m.lParam & (1 << 30) != 0
                     && (app.draft.recording

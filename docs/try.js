@@ -13,6 +13,9 @@ const paths = {
 const catalog=[
   ['File Explorer','Application','folder','files explorer'],
   ['Terminal','Application','terminal','wt shell'],
+  ['Switch Windows','Ctrl + W','app','tasks switcher'],
+  ['Quicklinks','Ctrl + L','search','urls bookmarks'],
+  ['Search Snippets','Ctrl + S','clip','saved text'],
   ['Search Files','Ctrl + Alt + D','search','seek docs find'],
   ['Clipboard History','Ctrl + H','clip','copy paste'],
   ['Notepad','Application','app','note editor'],
@@ -23,6 +26,10 @@ const catalog=[
 ]
 const files=['Project notes.md','Project archive','Project budget.xlsx','Project brief.pdf','Project timeline.csv'].map(name=>[name,name==='Project archive'?'Folder':'File',name==='Project archive'?'folder':'file',''])
 const clips=['Kite release checklist','Design review on Thursday','cargo build --release','Confirm the keyboard shortcuts'].map(name=>[name,'Text','clip',''])
+const windowsList=['Kite - Visual Studio Code','Release checklist - Notepad','Documents - File Explorer','Rust documentation - Microsoft Edge'].map(name=>[name,'Window','app',''])
+const links=[['GitHub','gh','search','gh'],['YouTube','yt','search','yt'],['Google Maps','maps','search','maps']]
+const snippets=[['Email signature',';sig','clip',';sig'],['Meeting follow-up',';thanks','clip',';thanks']]
+const views=new Map([['Search Files',files],['Clipboard History',clips],['Switch Windows',windowsList],['Quicklinks',links],['Search Snippets',snippets]])
 let data=catalog, results=[], index=0
 function math(q) {
   const match=q.match(/^(-?\d+(?:\.\d+)?)\s*([+*/-])\s*(-?\d+(?:\.\d+)?)$/)
@@ -41,10 +48,14 @@ function open(i){
   const entry=results[i]
   if(!entry) return
   const [name,kind]=entry
-  if(data===catalog && (name==='Search Files'||name==='Clipboard History')){
-    data=name==='Search Files'?files:clips
+  if(data===catalog && views.has(name)){
+    data=views.get(name)
     field.value=''
     render()
+  }else if(kind.startsWith(';')){
+    statusLine.textContent='Would paste '+(kind===';sig'?'Thanks, Alex':'Thanks for your time today.')
+  }else if(kind==='Window'){
+    statusLine.textContent='Would switch to '+name
   }else{
     statusLine.textContent=(kind==='Calculator'||kind==='Text'?'Would copy ':'Would open ')+name
   }
@@ -53,10 +64,16 @@ function open(i){
 function render(){
   const q=field.value.toLowerCase().trim()
   const answer=data===catalog&&math(q)
-  results=answer?[answer]:data.filter(([name,,,terms])=>(name+' '+terms).toLowerCase().includes(q)).slice(0,6)
+  const quick=(data===catalog||data===links)&&links.find(([,word])=>q===word||q.startsWith(word+' '))
+  const source=data===catalog&&q.startsWith(';')?snippets:data
+  const topic=quick?field.value.trim().slice(quick[1].length).trim():''
+  if(quick) results=[[quick[0]+(topic?' · '+topic:''),quick[1],'search','']]
+  else if(answer) results=[answer]
+  else results=source.filter(([name,,,terms])=>(name+' '+terms).toLowerCase().includes(q)).slice(0,6)
   rows.replaceChildren()
-  get('scope').textContent=data===files?'Sample files':data===clips?'Sample clips':q?'Results':'Suggestions'
-  field.placeholder=data===files?'Search sample files…':data===clips?'Search sample clips…':'Search apps and commands…'
+  const section=quick?'quicklinks':source===snippets?'snippets':data===windowsList?'windows':data===links?'quicklinks':data===files?'files':data===clips?'clips':''
+  get('scope').textContent=section?'Sample '+section:q?'Results':'Suggestions'
+  field.placeholder=section?'Search sample '+section+'…':'Search apps and commands…'
   statusLine.textContent=data===catalog?'Kite':'Esc to return'
   if(!results.length){
     const p=document.createElement('p')

@@ -11,7 +11,7 @@ Kite 0.4.0 adds global shortcuts and up to eight aliases for each app, built-in 
 3. Press **Tab** or click the hotkey field. Press a combination such as **Ctrl+Alt+D**. The field shows the captured keys.
 4. Press **Enter** to save. Open Kite, type `seek` and press Enter. Or use your new combination directly from another app.
 
-To change the launcher itself, press **Ctrl+,** and choose **Record a shortcut**. Press the combination and then Enter. Choose **Windows key** again to restore [Windows-tap mode](shortcuts.md). While that mode is active, **Ctrl+Esc** opens Start.
+To change the launcher itself, press **Ctrl+,**, select **General → Open Kite** and choose **Record a shortcut**. Press the combination and then Enter. Choose **Windows key** again to restore [Windows-tap mode](shortcuts.md). While that mode is active, **Ctrl+Esc** opens Start.
 
 ## Change or remove shortcuts
 

@@ -111,7 +111,7 @@ noscript img{max-width:100%}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.keycap{transition:none}}
 
-.choices{display:flex;justify-content:center;gap:clamp(14px,2vw,38px);padding-top:15px;font-size:16px}
+.choices{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(14px,2vw,38px);padding-top:15px;font-size:16px}
 .choices button{color:var(--mute);padding-block:6px}
 .choices button[aria-pressed=true]{color:var(--kite);text-decoration:underline;text-underline-offset:6px}
 .choices button:hover{color:white}

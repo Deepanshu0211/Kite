@@ -25,6 +25,9 @@ class HistoryTests(unittest.TestCase):
     def test_live_historical_values(self):
         snapshots = report.history()
         builds = {b["version"]:b for b in snapshots}
+        for metric in ("windows", "quicklinks", "snippets"):
+            self.assertIn(metric, builds["0.5.0"]["results"])
+            self.assertNotIn(metric, builds["0.4.0"]["results"])
         self.assertNotIn("aliases",builds["0.3.0"]["results"])
         self.assertIn("command",builds["0.4.0"]["results"])
         self.assertNotIn("indexed",builds["0.2.0"]["results"])

@@ -1,5 +1,14 @@
 # Feature gaps and roadmap
 
+## Delivered in 0.5.0
+
+- [x] **Window switcher** with on-demand title search, focus, restore and a minimized-window filter.
+- [x] **Quicklinks** with named URL templates, editable keywords and selectable web fallback, including Off.
+- [x] **Snippets** with multiline text, date and time variables, copy or paste, an optional semicolon picker and local import and export.
+- [x] **Separate settings window** for launch behavior, startup, appearance, shortcuts, collections, clipboard privacy and search.
+
+[Usage and screenshots](docs/workflows.md) · [Benchmark results](benchmarks/README.md)
+
 ## Delivered in 0.4.0
 
 - [x] **Custom hotkeys** for the launcher and individual apps, commands and catalog folders.
@@ -19,23 +28,23 @@
 | Area | Missing today | What a complete version should do |
 | --- | --- | --- |
 | Accessibility | Search uses a native edit control. Result rows are custom drawn. | Expose names, roles, selected rows and actions to UI Automation and test high contrast and keyboard-only operation. |
-| Installation and updates | Portable unsigned EXE. Startup is configured manually. | Offer signed builds, opt-in updates, an uninstall path and a start-at-login switch. |
+| Installation and updates | Portable unsigned EXE with opt-in startup. | Offer signed builds, opt-in updates, an uninstall path and reliable rollback. |
 | Regression coverage | Local tests and Windows 11 x64 measurements. | Add Windows CI, repeatable performance checks and a wider physical-keyboard matrix across layouts, displays and remappers. |
 
 ## Next workflows
 
 - [ ] **File search refinements** including a folder exclusion picker and more control over ranking.
 - [ ] **Clipboard refinements** including an app exclusion picker, entry pinning and optional image support.
-- [ ] **Snippets** with keyword expansion, placeholders and local import/export.
-- [ ] **Quicklinks and web providers** with named URL templates, a configurable provider and a switch to disable web fallback.
-- [ ] **Window switching and management** with title search, focus, snapping and monitor controls.
+- [ ] **Snippet refinements** including editable fields at insertion time and app-specific rules.
+- [ ] **Quicklink refinements** including multiple parameters and browser selection.
+- [ ] **Window management** with snapping, saved layouts and monitor controls.
 - [ ] **Richer calculations** including units, dates, time zones and better error messages.
 - [ ] **Per-result actions** including select the file in Explorer, copy resolved application paths and open with a chosen app.
 
 ## Longer-term decisions
 
 - [ ] Define a versioned extension API with permission boundaries, timeouts and crash isolation before supporting third-party commands.
-- [ ] Evaluate local theme settings, custom icons and a compact results layout.
+- [ ] Evaluate light and high-contrast themes, custom icons and a compact results layout.
 - [ ] Evaluate optional settings sync and AI integrations separately. Keep local launch and calculation usable without an account or network.
 
 [Open an issue](https://github.com/Deepanshu0211/Kite/issues) describing the exact query or shortcut you use and what you want to happen next. This helps prioritize by workflow.

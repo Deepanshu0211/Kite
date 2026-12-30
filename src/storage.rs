@@ -17,7 +17,7 @@ pub(crate) fn file(name: &str) -> PathBuf {
     root.join("Kite").join(name)
 }
 
-fn save(name: &str, text: String) -> io::Result<()> {
+pub(crate) fn save(name: &str, text: String) -> io::Result<()> {
     let path = file(name);
     fs::create_dir_all(path.parent().unwrap())?;
     let temp = path.with_extension("tmp");

@@ -1,6 +1,8 @@
 mod bindings;
+pub(crate) mod settings;
 mod tools;
 mod workers;
+mod workflows;
 const EXPIRE: usize = 3;
 use crate::{
     native::*,
@@ -57,10 +59,12 @@ pub enum Action {
     Parent,
     Exclude,
     Clear,
+    Customize,
 }
 impl Action {
     pub fn label(self, item: Option<&Item>) -> &'static str {
         match self {
+            Self::Customize => "Edit in Settings",
             Self::Edit => "Hotkeys & Aliases",
             Self::Privacy => "Clipboard Settings",
             Self::Remove => "Delete Entry",
@@ -81,12 +85,13 @@ impl Action {
                 {
                     "Copy Path"
                 }
-                Some(Kind::Url | Kind::Web) => "Copy URL",
+                Some(Kind::Quicklink | Kind::Url | Kind::Web) => "Copy URL",
+                Some(Kind::Snippet) => "Copy Snippet",
                 _ => "Copy Name",
             },
-            Self::Web => "Search Google",
+            Self::Web => "Search the Web",
             Self::Help => "Keyboard Shortcuts",
-            Self::Hotkey => "Change Hotkey",
+            Self::Hotkey => "Kite Settings",
         }
     }
     pub fn shortcut(self) -> &'static str {
@@ -101,6 +106,7 @@ impl Action {
             Self::Copy => "Ctrl  Shift  C",
             Self::Web => "Ctrl  Enter",
             Self::Help => "Ctrl  /",
+            Self::Customize => "Ctrl  E",
             Self::Hotkey => "Ctrl  ,",
             Self::Edit => "Ctrl  E",
         }
@@ -134,6 +140,8 @@ pub struct App {
     pub edit: HWND,
     pub logo: HICON,
     pub canvas: Canvas,
+    flow: workflows::Workflows,
+    pub panel: Option<Box<settings::Panel>>,
     pub icons: HashMap<String, Option<Icon>>,
     pub query: String,
     pub scope: Scope,
@@ -191,6 +199,11 @@ impl App {
         } else {
             Prefs::load()
         };
+        let lib = if cfg!(test) {
+            kite::library::Library::default()
+        } else {
+            kite::library::Library::load()
+        };
         let source = storage::load_apps();
         let index = search::catalog(&source, &prefs.history);
         let key = [prefs.hotkey, PRESETS[1], PRESETS[2], PRESETS[5]]
@@ -202,6 +215,8 @@ impl App {
             edit,
             logo,
             canvas: Canvas::new(1.0),
+            flow: workflows::Workflows::new(lib),
+            panel: None,
             icons: HashMap::new(),
             query: String::new(),
             view: View::Main,
@@ -239,12 +254,19 @@ impl App {
         };
         unsafe {
             SendMessageW(edit, EM_SETLIMITTEXT, 1024, 0);
-            SetTimer(hwnd, RESCAN, 15 * 60 * 1000, None);
+            SetTimer(
+                hwnd,
+                RESCAN,
+                kite::library::REFRESH[app.library().refresh] * 60 * 1000,
+                None,
+            );
         }
         if app.prefs.clips && !cfg!(test) && !app.set_listener(true) {
             app.prefs.clips = false;
         }
+        app.apply_display();
         app.sync_bindings(None);
+        app.prefix_mode(app.library().expand);
         app.notify(NIM_ADD);
         app.refresh(false);
         app
@@ -294,6 +316,12 @@ impl App {
                 Event::Indexed(..) | Event::Copied(..) => {}
                 Event::Apps(apps) => {
                     self.refreshing = false;
+                    if let Some(p) = self.panel.as_mut() {
+                        if p.status.starts_with("Refreshing") {
+                            p.status = format!("Found {} applications.", apps.len());
+                        }
+                        p.invalidate();
+                    }
                     if !apps.is_empty() {
                         self.source = apps;
                         self.index = search::catalog(&self.source, &self.prefs.history);
@@ -314,7 +342,9 @@ impl App {
                     }
                 }
                 Event::Icon(target, icon) => {
-                    self.icons.insert(target, icon);
+                    if self.library().icons {
+                        self.icons.insert(target, icon);
+                    }
                 }
                 Event::Files(path, files) if self.folder.as_ref() == Some(&path) => {
                     match files {
@@ -333,7 +363,10 @@ impl App {
                 }
                 Event::Files(_, _) => {}
                 Event::Launched(item, true) => {
-                    if self.index.iter().any(|a| a.target == item.target) && item.pinnable() {
+                    if self.flow.lib.ranking
+                        && self.index.iter().any(|a| a.target == item.target)
+                        && item.pinnable()
+                    {
                         let usage = self.prefs.history.entry(item.target.clone()).or_default();
                         usage.count = usage.count.saturating_add(1);
                         usage.last = SystemTime::now()
@@ -355,7 +388,7 @@ impl App {
         self.invalidate();
     }
     fn save(&mut self) {
-        if self.prefs.save().is_err() {
+        if !cfg!(test) && self.prefs.save().is_err() {
             self.toast("Couldn’t save preferences");
         }
     }
@@ -379,7 +412,7 @@ impl App {
         let (x, y, width) = if aliases {
             (38, 121, paint::WIDTH - 76)
         } else {
-            (54, 19, paint::WIDTH - 164)
+            (54, 19, paint::WIDTH - 203)
         };
         unsafe {
             SendMessageW(self.edit, WM_SETFONT, c.input as usize, 0);
@@ -395,9 +428,16 @@ impl App {
         }
     }
     pub fn show(&mut self) {
-        let (scale, x, y) = position(paint::WIDTH, paint::HEIGHT);
+        let origin = desktop::Target::current();
+        if origin.external() || !self.visible() {
+            self.flow.origin = origin;
+        }
+        self.flow.pending = None;
+        self.prefix_mode(false);
+        let (scale, x, y) = position(paint::WIDTH, paint::HEIGHT, self.library().centered);
         if self.canvas.scale != scale {
             self.canvas = Canvas::new(scale);
+            self.apply_display();
         }
         let c = &self.canvas;
         unsafe {
@@ -443,6 +483,9 @@ impl App {
         }
     }
     fn hide(&mut self) {
+        if let Some(p) = &self.panel {
+            p.invalidate();
+        }
         unsafe {
             ShowWindow(self.hwnd, SW_HIDE);
         }
@@ -450,7 +493,11 @@ impl App {
         self.hover = None;
         self.draft = bindings::Draft::default();
         self.reset_search();
-        if self.is_clips() {
+        self.flow.windows = desktop::Windows::default();
+        if self.library().expand && self.panel.is_none() {
+            self.prefix_mode(true);
+        }
+        if self.is_clips() || self.special() {
             self.query.clear();
             unsafe {
                 SetWindowTextW(self.edit, w!(""));
@@ -544,9 +591,12 @@ impl App {
                 InvalidateRect(self.edit, null(), 0);
             }
         }
-        let q = self.query.trim();
         self.rows.clear();
-        if self.is_clips() {
+        let custom = self.workflow_rows();
+        let q = self.query.trim();
+        if custom {
+            // A scoped lookup never falls through to web or file search.
+        } else if self.is_clips() {
             self.folder = None;
             self.files.clear();
             self.clips.expire(self.prefs.retention);
@@ -583,10 +633,12 @@ impl App {
                     self.rows.push(self.index[i].clone());
                 }
             }
-            let web = (self.scope == Scope::All && !q.is_empty()).then(|| search::web(q));
+            let web = (self.scope == Scope::All && !q.is_empty())
+                .then(|| search::web(q, self.library().provider));
             let url = web.as_ref().is_some_and(|i| i.kind == Kind::Url);
+            let web = web.filter(|_| url || self.library().web);
             if !keep
-                && (self.scope == Scope::All || files_only)
+                && ((self.scope == Scope::All && self.library().files) || files_only)
                 && !url
                 && !self.rows.first().is_some_and(|i| i.kind == Kind::Answer)
                 && q.chars().count() >= if files_only { 2 } else { 3 }
@@ -628,7 +680,10 @@ impl App {
             self.start = self.selected + 1 - ROWS;
         }
         for item in self.rows.iter().skip(self.start).take(ROWS) {
-            if item.kind == Kind::App && !self.icons.contains_key(&item.target) {
+            if self.flow.lib.icons
+                && item.kind == Kind::App
+                && !self.icons.contains_key(&item.target)
+            {
                 self.icons.insert(item.target.clone(), None);
                 let _ = self.icon_tx.send(item.target.clone());
             }
@@ -642,7 +697,9 @@ impl App {
         let mut out = Vec::new();
         if let Some(i) = self.current() {
             out.push(Action::Open);
-            if self.is_clips() {
+            if matches!(i.kind, Kind::Snippet | Kind::Quicklink) {
+                out.extend([Action::Copy, Action::Customize]);
+            } else if self.is_clips() {
                 out.push(Action::Remove);
             } else {
                 if i.pinnable() && self.in_catalog() {
@@ -658,6 +715,7 @@ impl App {
                         out.push(Action::Exclude);
                     }
                 } else if self.in_catalog()
+                    && self.library().web
                     && !self.query.trim().is_empty()
                     && !matches!(i.kind, Kind::Web | Kind::Url)
                 {
@@ -688,15 +746,19 @@ impl App {
                 self.selected = 3;
             }
             Action::Remove => self.remove_clip(),
-            Action::Hotkey => self.page(View::Hotkeys),
+            Action::Hotkey => self.open_settings(0),
+            Action::Customize => self.customize_entry(),
             Action::Help => self.page(View::Help),
             Action::Web
-                if !self.is_files()
+                if self.library().web
+                    && !self.current().is_some_and(|i| i.kind == Kind::Quicklink)
+                    && !self.special()
+                    && !self.is_files()
                     && !self.is_clips()
                     && self.folder.is_none()
                     && !self.query.trim().is_empty() =>
             {
-                self.run(search::web(&self.query))
+                self.run(search::web(&self.query, self.library().provider))
             }
             Action::Pin if self.in_catalog() => {
                 let Some(i) = item.filter(Item::pinnable) else {
@@ -706,11 +768,17 @@ impl App {
                 u.pinned = !u.pinned;
                 let pinned = u.pinned;
                 if let Some(found) = self.index.iter_mut().find(|a| a.target == i.target) {
-                    found.usage = u.clone();
+                    found.usage.pinned = pinned;
                 }
                 self.save();
                 self.search(true);
                 self.toast(if pinned { "Pinned to top" } else { "Unpinned" });
+            }
+            Action::Copy if item.as_ref().is_some_and(|i| i.kind == Kind::Snippet) => {
+                self.use_snippet(&item.unwrap().target, true)
+            }
+            Action::Copy if item.as_ref().is_some_and(|i| i.kind == Kind::Quicklink) => {
+                self.use_link(item.unwrap(), true)
             }
             Action::Copy if self.is_clips() => self.copy_clip(),
             Action::Copy => {
@@ -741,7 +809,19 @@ impl App {
             self.copy_clip();
             return;
         }
+        match item.kind {
+            Kind::Window => return self.use_window(&item.target),
+            Kind::Snippet => return self.use_snippet(&item.target, false),
+            Kind::Quicklink => return self.use_link(item, false),
+            _ => {}
+        }
         match item.target.as_str() {
+            ":settings" => self.open_settings(0),
+            ":new-link" => self.new_entry(false),
+            ":new-snippet" => self.new_entry(true),
+            ":windows" => self.enter_workflow(Scope::Windows),
+            ":links" => self.enter_workflow(Scope::Links),
+            ":snippets" => self.enter_workflow(Scope::Snippets),
             ":find" => self.change_scope(Scope::Files),
             ":clips" => self.change_scope(Scope::Clips),
             ":privacy" => {
@@ -850,6 +930,16 @@ impl App {
             return true;
         }
         match vk {
+            VK_W if ctrl => self.enter_workflow(Scope::Windows),
+            VK_S if ctrl => self.enter_workflow(Scope::Snippets),
+            VK_L if ctrl => self.enter_workflow(Scope::Links),
+            VK_F5 if self.scope == Scope::Windows => {
+                self.flow.windows = desktop::Windows::scan(self.library().minimized);
+                self.search(false);
+            }
+            VK_N if ctrl && (self.snippet_mode() || self.scope == Scope::Links) => {
+                self.new_entry(self.snippet_mode())
+            }
             0x48 if ctrl && shift => self.page(View::Privacy),
             0x48 if ctrl => self.change_scope(Scope::Clips),
             0x46 if ctrl => self.change_scope(Scope::Files),
@@ -861,12 +951,26 @@ impl App {
             VK_DOWN => self.move_by(1, true),
             VK_PRIOR => self.move_by(-(ROWS as isize), false),
             VK_NEXT => self.move_by(ROWS as isize, false),
+            VK_RETURN
+                if ctrl
+                    && self.view == View::Main
+                    && self.current().is_some_and(|i| i.kind == Kind::Quicklink) =>
+            {
+                self.activate()
+            }
             VK_RETURN if ctrl && self.view == View::Main => self.act(Action::Web),
             VK_RETURN => self.activate(),
             VK_TAB => self.tab(),
-            VK_OEM_COMMA if ctrl => self.page(View::Hotkeys),
+            VK_OEM_COMMA if ctrl => self.open_settings(0),
             VK_OEM_2 if ctrl => self.page(View::Help),
             _ if self.view != View::Main => return false,
+            VK_E if ctrl
+                && self
+                    .current()
+                    .is_some_and(|i| matches!(i.kind, Kind::Snippet | Kind::Quicklink)) =>
+            {
+                self.act(Action::Customize)
+            }
             VK_E if ctrl => self.act(Action::Edit),
             0x4b if ctrl => self.actions_toggle(),
             0x50 if ctrl => self.act(Action::Pin),
@@ -931,7 +1035,7 @@ impl App {
                 } else {
                     self.activate();
                 }
-            } else if y < 65 && x >= paint::WIDTH - 112 {
+            } else if y < 65 && x >= paint::WIDTH - 146 {
                 self.tab();
             } else if y < 65 {
                 unsafe {
@@ -966,7 +1070,9 @@ impl App {
                     self.refresh_clips();
                 }
             }
+            WM_HOTKEY if wp == desktop::PREFIX => self.prefix_event(),
             WM_HOTKEY => self.hotkey(wp),
+            WM_TIMER if wp == workflows::PASTE => self.paste_tick(),
             OPEN => self.show(),
             BLUR => {
                 if self.visible() && unsafe { GetForegroundWindow() != self.hwnd } {
@@ -975,6 +1081,18 @@ impl App {
             }
             CHANGE if self.view == View::Main => {
                 let q = text(self.edit);
+                if q == ";;"
+                    && self.scope == Scope::Snippets
+                    && self.library().expand
+                    && self.flow.origin.external()
+                {
+                    let target = self.flow.origin;
+                    if target.activate() {
+                        self.hide();
+                        target.semicolon();
+                    }
+                    return true;
+                }
                 if q != self.query {
                     self.query = q;
                     self.notice.clear();
@@ -1011,6 +1129,7 @@ impl App {
                         self.refresh(true);
                     }
                     4 => unsafe { PostQuitMessage(0) },
+                    5 => self.open_settings(0),
                     _ => {}
                 },
                 _ => {}
@@ -1024,6 +1143,7 @@ impl App {
 impl Drop for App {
     fn drop(&mut self) {
         self.lookup.cancel();
+        self.prefix_mode(false);
         self.set_listener(false);
         if let Some(i) = self.key {
             unregister(self.hwnd, i);

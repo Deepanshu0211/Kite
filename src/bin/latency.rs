@@ -75,6 +75,7 @@ fn main() {
     drop(items);
     alias_latency();
     clipboard_latency();
+    workflows();
     index_latency();
 }
 fn clipboard_latency() {
@@ -176,4 +177,80 @@ fn alias_latency() {
         raw[1000] as f64 / 1e3,
         raw[1900] as f64 / 1e3
     );
+}
+
+// Measure processing only, excluding another app's network, focus or paste latency.
+fn sample<R>(name: &str, queries: &[String], operation: impl Fn(&str) -> R) {
+    let mut raw = Vec::with_capacity(2000);
+    for i in 0..2100 {
+        let q = black_box(&queries[i % queries.len()]);
+        let t = Instant::now();
+        let result = black_box(operation(q));
+        let ns = t.elapsed().as_nanos();
+        if i >= 100 {
+            raw.push(ns);
+        }
+        drop(result);
+    }
+    samples::export(name, &raw);
+    raw.sort_unstable();
+    println!(
+        "{name}: median {:.2} us, p95 {:.2} us",
+        raw[1000] as f64 / 1e3,
+        raw[1900] as f64 / 1e3
+    );
+}
+fn workflows() {
+    use kite::library::Library;
+    let windows: Vec<_> = (0..50)
+        .map(|i| {
+            let suffix = ["Editor", "Browser", "Files", "Terminal", "Notes"][i % 5];
+            Item::new(
+                &format!("Project {i:02} - {suffix}"),
+                &i.to_string(),
+                Kind::Window,
+                "",
+            )
+        })
+        .collect();
+    let queries = ["editor", "project 2", "brw", "term", "missing"].map(String::from);
+    sample("windows", &queries, |q| {
+        rank(&windows, q, Scope::All)
+            .into_iter()
+            .map(|i| windows[i].clone())
+            .collect::<Vec<_>>()
+    });
+    let mut lib = Library::default();
+    lib.links.clear();
+    let mut terms = Vec::new();
+    for i in 0..100 {
+        lib.update(
+            false,
+            None,
+            "Search",
+            &format!("k{i}"),
+            "https://example.org/?q={query}",
+        )
+        .unwrap();
+        terms.push(format!("k{i} Rust & C++"));
+    }
+    sample("quicklinks", &terms, |q| {
+        let item = lib.quick(q).unwrap();
+        let entry = lib.links.iter().find(|e| e.key == item.target).unwrap();
+        entry.link(q.split_once(' ').unwrap().1).unwrap()
+    });
+    let mut keys = Vec::new();
+    for i in 0..1000 {
+        lib.update(
+            true,
+            None,
+            &format!("Saved response {i}"),
+            &format!("reply{i}"),
+            "Thank you.",
+        )
+        .unwrap();
+        keys.push(format!(";reply{i}"));
+    }
+    let snippets = lib.index(true);
+    sample("snippets", &keys, |q| Library::filter(&snippets, q));
 }

@@ -16,6 +16,9 @@ pub enum Kind {
     Url,
     Web,
     Clip,
+    Quicklink,
+    Snippet,
+    Window,
 }
 
 impl Kind {
@@ -29,6 +32,9 @@ impl Kind {
             Self::Url => "Website",
             Self::Web => "Web Search",
             Self::Clip => "Clipboard",
+            Self::Window => "Window",
+            Self::Quicklink => "Quicklink",
+            Self::Snippet => "Snippet",
         }
     }
 }
@@ -41,6 +47,9 @@ pub enum Scope {
     Tools,
     Files,
     Clips,
+    Windows,
+    Links,
+    Snippets,
 }
 impl Scope {
     pub fn label(self) -> &'static str {
@@ -50,6 +59,9 @@ impl Scope {
             Self::Tools => "Tools",
             Self::Files => "Files",
             Self::Clips => "Clips",
+            Self::Windows => "Windows",
+            Self::Links => "Links",
+            Self::Snippets => "Snippets",
         }
     }
     pub fn next(self) -> Self {
@@ -57,7 +69,10 @@ impl Scope {
             Self::All => Self::Apps,
             Self::Apps => Self::Tools,
             Self::Tools => Self::Files,
-            Self::Files | Self::Clips => Self::All,
+            Self::Files => Self::Windows,
+            Self::Windows => Self::Links,
+            Self::Links => Self::Snippets,
+            Self::Snippets | Self::Clips => Self::All,
         }
     }
 }
@@ -124,6 +139,9 @@ impl Item {
         match self.kind {
             Kind::Answer => "Copy Answer",
             Kind::Clip => "Copy",
+            Kind::Window => "Switch Window",
+            Kind::Quicklink => "Open Quicklink",
+            Kind::Snippet => "Use Snippet",
             Kind::Web => "Search Web",
             Kind::Command => "Run Command",
             Kind::Folder => "Open Folder",
@@ -292,6 +310,24 @@ pub fn catalog(apps: &Apps, history: &History) -> Vec<Item> {
         ("Take a Screenshot", "ms-screenclip:", "snip capture screen"),
         ("Open Startup Folder", "shell:startup", "login"),
         (
+            "Switch Windows",
+            ":windows",
+            "window switcher tasks running alt tab",
+        ),
+        ("Quicklinks", ":links", "web bookmarks urls providers"),
+        (
+            "Search Snippets",
+            ":snippets",
+            "expand text templates abbreviations",
+        ),
+        (
+            "Kite Settings",
+            ":settings",
+            "preferences customize configure options",
+        ),
+        ("New Quicklink", ":new-link", "create bookmark search"),
+        ("New Snippet", ":new-snippet", "create expansion text"),
+        (
             "Refresh Applications",
             ":refresh",
             "reindex rescan apps reload",
@@ -371,7 +407,12 @@ pub fn rank(items: &[Item], query: &str, scope: Scope) -> Vec<usize> {
     matches.into_iter().map(|a| a.3).collect()
 }
 
-pub fn web(query: &str) -> Item {
+pub const PROVIDERS: [(&str, &str); 3] = [
+    ("Google", "https://www.google.com/search?q="),
+    ("DuckDuckGo", "https://duckduckgo.com/?q="),
+    ("Bing", "https://www.bing.com/search?q="),
+];
+pub fn web(query: &str, provider: usize) -> Item {
     let q = query.trim();
     let lower = q.to_ascii_lowercase();
     if (lower.starts_with("http://") || lower.starts_with("https://"))
@@ -380,7 +421,8 @@ pub fn web(query: &str) -> Item {
         return Item::new(q, q, Kind::Url, "");
     }
     use std::fmt::Write;
-    let mut url = "https://www.google.com/search?q=".to_string();
+    let (name, base) = PROVIDERS[provider];
+    let mut url = base.to_owned();
     for b in q.bytes() {
         if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
             url.push(b as char);
@@ -388,7 +430,7 @@ pub fn web(query: &str) -> Item {
             let _ = write!(url, "%{b:02X}");
         }
     }
-    Item::new(&format!("Search Google for “{q}”"), &url, Kind::Web, "")
+    Item::new(&format!("Search {name} for “{q}”"), &url, Kind::Web, "")
 }
 
 #[cfg(test)]
@@ -429,8 +471,16 @@ mod tests {
     }
     #[test]
     fn only_navigate_web_schemes() {
-        assert_eq!(web("https://example.org").kind, Kind::Url);
-        assert_eq!(web("javascript:alert(1)").kind, Kind::Web);
-        assert!(web("C++ & Rust").target.ends_with("C%2B%2B%20%26%20Rust"));
+        assert_eq!(
+            web("Rust 1", 1).target,
+            "https://duckduckgo.com/?q=Rust%201"
+        );
+        assert_eq!(web("https://example.org", 0).kind, Kind::Url);
+        assert_eq!(web("javascript:alert(1)", 0).kind, Kind::Web);
+        assert!(
+            web("C++ & Rust", 0)
+                .target
+                .ends_with("C%2B%2B%20%26%20Rust")
+        );
     }
 }

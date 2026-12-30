@@ -21,7 +21,7 @@ File lookup runs on a background worker. It waits 40 ms in Files or 90 ms in All
 
 1. Open **Ctrl+H**. On first use the settings page opens with **Save copied text** turned off. Press **Enter** on that row to opt in. The setting is remembered after you quit.
 2. Copy text in another app. Open Kite and press **Ctrl+H** again. Type to filter the full text of each entry.
-3. Press **Enter** to copy the selection back to the Windows clipboard. Paste with **Ctrl+V** in the destination app. Kite never types into other windows.
+3. Press **Enter** to copy the selection back to the Windows clipboard. Paste with **Ctrl+V** in the destination app. Clipboard history only copies. [Snippets](workflows.md) have a separate automatic paste option.
 4. Use **Delete** to remove one entry. Open **Ctrl+Shift+H** to adjust retention, turn capture off, or select **Clear clipboard history** and confirm with Enter.
 
 ![Clipboard settings showing history turned off](privacy.png)

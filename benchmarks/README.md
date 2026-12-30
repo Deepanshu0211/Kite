@@ -7,29 +7,57 @@ The snapshots below measure Kite release builds on Windows x64. No competing lau
 
 Windows x64 release measurements. A dash means the feature was unavailable. The first drawing and indexing times are single observations. Idle memory was sampled five seconds after launch.
 
-| Metric | [v0.4.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.4.0) | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
-| --- | ---: | ---: | ---: |
-| Apps / local entries | 209 / 235 | 209 / 234 | 209 / 230 |
-| UI session | Interactive | Interactive | Interactive |
-| Rank local catalog · median | 14.9 µs | 23.5 µs | 22.1 µs |
-| Rank 10,000 entries · median | 0.434 ms | 0.929 ms | 0.836 ms |
-| Indexed file lookup · median | 7.834 ms | 16.813 ms | — |
-| Filter 50 sample clips · median | 32.6 µs | 68.5 µs | — |
-| Rank 1,000 items with 2,000 aliases · median | 39.2 µs | — | — |
-| Search Files hotkey to drawing · median | 23.665 ms | — | — |
-| Edit to drawing · median | 3.513 ms | 2.254 ms | 3.362 ms |
-| Reopen to drawing · median | 24.125 ms | 22.052 ms | 19.300 ms |
-| First drawing | 63.130 ms | 57.164 ms | 64.446 ms |
-| App discovery and indexing | 313.225 ms | 1,240.052 ms | 771.323 ms |
-| Executable | 959.0 KiB | 896.5 KiB | 796.0 KiB |
-| Idle private memory | 3.90 MiB | 5.04 MiB | 8.21 MiB |
-| Idle working set | 24.32 MiB | 25.34 MiB | 37.24 MiB |
+| Metric | [v0.5.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.0) | [v0.4.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.4.0) | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
+| --- | ---: | ---: | ---: | ---: |
+| Apps / local entries | 208 / 240 | 209 / 235 | 209 / 234 | 209 / 230 |
+| UI session | Interactive | Interactive | Interactive | Interactive |
+| Rank local catalog · median | 23.3 µs | 14.9 µs | 23.5 µs | 22.1 µs |
+| Rank 10,000 entries · median | 0.781 ms | 0.434 ms | 0.929 ms | 0.836 ms |
+| Indexed file lookup · median | 10.194 ms | 7.834 ms | 16.813 ms | — |
+| Filter 50 sample clips · median | 66.3 µs | 32.6 µs | 68.5 µs | — |
+| Rank 1,000 items with 2,000 aliases · median | 75.3 µs | 39.2 µs | — | — |
+| Filter 50 window titles · median | 4.7 µs | — | — | — |
+| Resolve URL from 100 quicklinks · median | 1.4 µs | — | — | — |
+| Filter 1,000 snippets · median | 93.9 µs | — | — | — |
+| Search Files hotkey to drawing · median | 15.873 ms | 23.665 ms | — | — |
+| Edit to drawing · median | 1.974 ms | 3.513 ms | 2.254 ms | 3.362 ms |
+| Reopen to drawing · median | 15.906 ms | 24.125 ms | 22.052 ms | 19.300 ms |
+| First drawing | 35.926 ms | 63.130 ms | 57.164 ms | 64.446 ms |
+| App discovery and indexing | 594.531 ms | 313.225 ms | 1,240.052 ms | 771.323 ms |
+| Executable | 688.0 KiB | 959.0 KiB | 896.5 KiB | 796.0 KiB |
+| Idle private memory | 3.87 MiB | 3.90 MiB | 5.04 MiB | 8.21 MiB |
+| Idle working set | 21.94 MiB | 24.32 MiB | 25.34 MiB | 37.24 MiB |
 
 The v0.4.0 UI figures above come from an unlocked rerun. Search, discovery and memory were measured while locked. Full results include both UI runs.
 
 [Download exact nanoseconds and bytes](history.csv)
 
 ## Full results
+
+### v0.5.0 · 208 apps, 240 entries
+
+13th Gen Intel(R) Core(TM) i5-13420H · Microsoft Windows 11 Home Single Language 10.0.26300 x64 · 100% scale · Rust 1.98.1
+
+| Measurement | Samples | Median or single value | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| [Rank local catalog](v0.5.0/local.csv) | 10,000 | 23.3 µs | 26.5 µs | 31.6 µs |
+| [Rank 10,000 entries](v0.5.0/expanded.csv) | 2,000 | 0.781 ms | 0.871 ms | 0.965 ms |
+| [Indexed file lookup](v0.5.0/indexed.csv) | 25 | 10.194 ms | 28.236 ms | 41.990 ms |
+| [Filter 50 sample clips](v0.5.0/history.csv) | 2,000 | 66.3 µs | 75.8 µs | 85.2 µs |
+| [Rank 1,000 items with 2,000 aliases](v0.5.0/aliases.csv) | 2,000 | 75.3 µs | 82.8 µs | 106.9 µs |
+| [Filter 50 window titles](v0.5.0/windows.csv) | 2,000 | 4.7 µs | 6.4 µs | 7.1 µs |
+| [Resolve URL from 100 quicklinks](v0.5.0/quicklinks.csv) | 2,000 | 1.4 µs | 1.8 µs | 1.9 µs |
+| [Filter 1,000 snippets](v0.5.0/snippets.csv) | 2,000 | 93.9 µs | 102.4 µs | 137.0 µs |
+| [Search Files hotkey to drawing](v0.5.0/command.csv) | 25 | 15.873 ms | 18.147 ms | 18.957 ms |
+| [Edit to drawing](v0.5.0/typing.csv) | 120 | 1.974 ms | 3.101 ms | 4.038 ms |
+| [Reopen to drawing](v0.5.0/reopen.csv) | 25 | 15.906 ms | 19.798 ms | 19.862 ms |
+| [First drawing](v0.5.0/first_frame.csv) | 1 | 35.926 ms | — | — |
+| [App discovery and indexing](v0.5.0/discovery.csv) | 1 | 594.531 ms | — | — |
+| [Executable](v0.5.0/build.json) | 1 | 688.0 KiB | — | — |
+| [Idle private memory](v0.5.0/build.json) | 1 | 3.87 MiB | — | — |
+| [Idle working set](v0.5.0/build.json) | 1 | 21.94 MiB | — | — |
+
+[Build metadata](v0.5.0/build.json) · SHA-256 `9306960963979c2bdabf446a7baf64e8088e5d001e47fc0a64712eb902d70967`
 
 ### v0.4.0 · 209 apps, 235 entries
 
@@ -130,7 +158,10 @@ Each version lists the CPU, OS and display scale used for that run. Builds targe
 4. **First paint** starts immediately before the test process creates the window. Process startup, loading the test executable, waiting for every icon and full app discovery are outside this timer.
 5. **Alias ranking** uses 1,000 synthetic app entries with two unique aliases each. The second alias of each item is queried in rotation. After 100 warm-ups, all 2,000 timed lookups verify the top result. Query construction and verification are outside the timer.
 6. **Direct command** delivers a registered Search Files shortcut ID using `WM_HOTKEY` to hidden Kite and measures through `GdiFlush`. It includes opening the Files view. It excludes physical key delivery and querying the file index.
-7. **Percentiles** use the element at zero-based index `floor(N × p / 100)` after sorting. For even sample counts the median is the upper middle observation. With only 25 samples the reopen p99 is the maximum. Treat tail estimates as approximate.
+7. **Window search** ranks 50 synthetic titles and clones matching rows. Queries cover title fragments, subsequences and misses. Enumeration, restoring a minimized window, painting and focus transfer are outside the timer.
+8. **Quicklinks** looks up a rotating keyword among 100 templates, builds its result and resolves an encoded URL for `Rust & C++`. Browser startup and network access are outside the timer.
+9. **Snippet search** filters the in-memory index of 1,000 synthetic snippets by a rotating `;replyN` keyword. It includes ranking and matching rows. It excludes file loading, clipboard writes and pasting. The three new v0.5.0 series each discard 100 warm-ups and keep 2,000 samples.
+10. **Percentiles** use the element at zero-based index `floor(N × p / 100)` after sorting. For even sample counts the median is the upper middle observation. With only 25 samples the reopen p99 is the maximum. Treat tail estimates as approximate.
 
 ## Run it yourself
 

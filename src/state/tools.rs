@@ -15,10 +15,20 @@ impl App {
         })
     }
     pub fn in_catalog(&self) -> bool {
-        self.folder.is_none() && !self.is_clips() && !self.is_files() && !self.has_file()
+        self.folder.is_none()
+            && !self.special()
+            && !self.is_clips()
+            && !self.is_files()
+            && !self.has_file()
     }
     pub fn hint(&self) -> *const u16 {
+        if self.snippet_mode() {
+            return w!("Find a snippet by name or keyword…");
+        }
         match self.scope {
+            Scope::Windows => w!("Search open windows…"),
+            Scope::Links => w!("Choose a quicklink or type gh rust…"),
+            Scope::Snippets => w!("Search snippets…"),
             Scope::Files => w!("Search indexed files and folders…"),
             Scope::Clips => w!("Search clipboard history…"),
             Scope::Apps => w!("Search applications…"),
@@ -27,7 +37,16 @@ impl App {
         }
     }
     pub fn change_scope(&mut self, next: Scope) {
+        if matches!(next, Scope::Windows | Scope::Links | Scope::Snippets) {
+            self.enter_workflow(next);
+            return;
+        }
+        if self.scope == Scope::Windows {
+            self.flow.windows = desktop::Windows::default();
+        }
         let clear = self.view != View::Main
+            || self.current().is_some_and(|i| i.kind == Kind::Quicklink)
+            || self.special()
             || self.is_clips()
             || next == Scope::Clips
             || self.folder.is_some()

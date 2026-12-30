@@ -15,6 +15,12 @@ impl App {
     // The registry maps a packed chord ID to a current catalog position.
     // Never execute a command or path supplied only by the preferences file.
     pub(super) fn sync_bindings(&mut self, staged: Option<Chord>) {
+        if !self.flow.lib.ranking {
+            for item in &mut self.index {
+                item.usage.count = 0;
+                item.usage.last = 0;
+            }
+        }
         search::attach_bindings(&mut self.index, &self.prefs.bindings);
         let mut active = HashMap::new();
         for (i, item) in self.index.iter().enumerate() {
@@ -63,7 +69,10 @@ impl App {
         } else if let Some(item) = item.cloned() {
             if item.kind == Kind::Command
                 && item.target.starts_with(':')
-                && !matches!(item.target.as_str(), ":quit" | ":filters")
+                && !matches!(
+                    item.target.as_str(),
+                    ":quit" | ":filters" | ":settings" | ":new-link" | ":new-snippet"
+                )
             {
                 self.show();
             }
