@@ -131,32 +131,32 @@ impl Drop for Icon {
     }
 }
 
-pub const KEYS: [(&str, u32, u32); 6] = [
-    ("Windows key", 0, 0),
-    ("Ctrl + Alt + Space", MOD_CONTROL | MOD_ALT, VK_SPACE as u32),
-    (
-        "Ctrl + Shift + Space",
-        MOD_CONTROL | MOD_SHIFT,
-        VK_SPACE as u32,
-    ),
-    ("Alt + Space", MOD_ALT, VK_SPACE as u32),
-    ("Ctrl + Space", MOD_CONTROL, VK_SPACE as u32),
-    ("Ctrl + Alt + K", MOD_CONTROL | MOD_ALT, b'K' as u32),
-];
-pub fn register(hwnd: HWND, i: usize) -> bool {
-    if i == 0 {
+use kite::shortcuts::{Chord, WINDOWS};
+pub fn register(hwnd: HWND, chord: Chord) -> bool {
+    if chord == WINDOWS {
         return crate::winkey::enable(hwnd);
     }
-    let (_, mods, vk) = KEYS[i];
-    unsafe { RegisterHotKey(hwnd, i as i32 + 1, mods | MOD_NOREPEAT, vk) != 0 }
-}
-pub fn unregister(hwnd: HWND, i: usize) {
-    if i == 0 {
-        crate::winkey::disable(hwnd);
-        return;
-    }
     unsafe {
-        UnregisterHotKey(hwnd, i as i32 + 1);
+        RegisterHotKey(
+            hwnd,
+            chord.id() as i32,
+            chord.modifiers | MOD_NOREPEAT,
+            chord.key as u32,
+        ) != 0
+    }
+}
+pub fn unregister(hwnd: HWND, chord: Chord) {
+    if chord == WINDOWS {
+        crate::winkey::disable(hwnd);
+    } else {
+        unsafe {
+            UnregisterHotKey(hwnd, chord.id() as i32);
+        }
+    }
+}
+pub fn unregister_id(hwnd: HWND, id: usize) {
+    unsafe {
+        UnregisterHotKey(hwnd, id as i32);
     }
 }
 pub fn key_down(key: u16) -> bool {

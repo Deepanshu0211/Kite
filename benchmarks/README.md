@@ -7,24 +7,51 @@ The snapshots below measure Kite release builds on Windows x64. No competing lau
 
 Windows x64 release measurements. A dash means the feature was unavailable. The first drawing and indexing times are single observations. Idle memory was sampled five seconds after launch.
 
-| Metric | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
-| --- | ---: | ---: |
-| Apps / local entries | 209 / 234 | 209 / 230 |
-| Rank local catalog · median | 23.5 µs | 22.1 µs |
-| Rank 10,000 entries · median | 0.929 ms | 0.836 ms |
-| Indexed file lookup · median | 16.813 ms | — |
-| Filter 50 sample clips · median | 68.5 µs | — |
-| Edit to drawing · median | 2.254 ms | 3.362 ms |
-| Reopen to drawing · median | 22.052 ms | 19.300 ms |
-| First drawing | 57.164 ms | 64.446 ms |
-| App discovery and indexing | 1,240.052 ms | 771.323 ms |
-| Executable | 896.5 KiB | 796.0 KiB |
-| Idle private memory | 5.04 MiB | 8.21 MiB |
-| Idle working set | 25.34 MiB | 37.24 MiB |
+| Metric | [v0.4.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.4.0) | [v0.3.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.3.0) | [v0.2.0](https://github.com/Deepanshu0211/Kite/releases/tag/v0.2.0) |
+| --- | ---: | ---: | ---: |
+| Apps / local entries | 209 / 235 | 209 / 234 | 209 / 230 |
+| Desktop session | Locked | Interactive | Interactive |
+| Rank local catalog · median | 14.9 µs | 23.5 µs | 22.1 µs |
+| Rank 10,000 entries · median | 0.434 ms | 0.929 ms | 0.836 ms |
+| Indexed file lookup · median | 7.834 ms | 16.813 ms | — |
+| Filter 50 sample clips · median | 32.6 µs | 68.5 µs | — |
+| Rank 1,000 items with 2,000 aliases · median | 39.2 µs | — | — |
+| Search Files hotkey to drawing · median | 4.893 ms | — | — |
+| Edit to drawing · median | 1.373 ms | 2.254 ms | 3.362 ms |
+| Reopen to drawing · median | 4.096 ms | 22.052 ms | 19.300 ms |
+| First drawing | 36.765 ms | 57.164 ms | 64.446 ms |
+| App discovery and indexing | 313.225 ms | 1,240.052 ms | 771.323 ms |
+| Executable | 959.0 KiB | 896.5 KiB | 796.0 KiB |
+| Idle private memory | 3.90 MiB | 5.04 MiB | 8.21 MiB |
+| Idle working set | 24.32 MiB | 25.34 MiB | 37.24 MiB |
+
+**Locked sessions** measure app work through GDI flush without foreground input delivery. Focus and desktop load differ. Compare UI times only within the same session type.
 
 [Download exact nanoseconds and bytes](history.csv)
 
 ## Full results
+
+### v0.4.0 · 209 apps, 235 entries
+
+13th Gen Intel(R) Core(TM) i5-13420H · Microsoft Windows 11 Home Single Language 10.0.26300 x64 · 100% scale · Rust 1.98.1
+
+| Measurement | Samples | Median or single value | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| [Rank local catalog](v0.4.0/local.csv) | 10,000 | 14.9 µs | 17.1 µs | 20.1 µs |
+| [Rank 10,000 entries](v0.4.0/expanded.csv) | 2,000 | 0.434 ms | 0.502 ms | 0.666 ms |
+| [Indexed file lookup](v0.4.0/indexed.csv) | 25 | 7.834 ms | 20.253 ms | 20.286 ms |
+| [Filter 50 sample clips](v0.4.0/history.csv) | 2,000 | 32.6 µs | 37.1 µs | 46.6 µs |
+| [Rank 1,000 items with 2,000 aliases](v0.4.0/aliases.csv) | 2,000 | 39.2 µs | 43.4 µs | 61.3 µs |
+| [Search Files hotkey to drawing](v0.4.0/command.csv) | 25 | 4.893 ms | 6.211 ms | 8.611 ms |
+| [Edit to drawing](v0.4.0/typing.csv) | 120 | 1.373 ms | 2.945 ms | 3.438 ms |
+| [Reopen to drawing](v0.4.0/reopen.csv) | 25 | 4.096 ms | 5.647 ms | 6.479 ms |
+| [First drawing](v0.4.0/first_frame.csv) | 1 | 36.765 ms | — | — |
+| [App discovery and indexing](v0.4.0/discovery.csv) | 1 | 313.225 ms | — | — |
+| [Executable](v0.4.0/build.json) | 1 | 959.0 KiB | — | — |
+| [Idle private memory](v0.4.0/build.json) | 1 | 3.90 MiB | — | — |
+| [Idle working set](v0.4.0/build.json) | 1 | 24.32 MiB | — | — |
+
+[Build metadata](v0.4.0/build.json) · SHA-256 `bc6228812865a7927db59a05a54e196acb0adaab812f92a3936d00dec8d041a5`
 
 ### v0.3.0 · 209 apps, 234 entries
 
@@ -97,9 +124,13 @@ Each version lists the CPU, OS and display scale used for that run. Builds targe
 2. **Editing** replaces the full native field, processes a change, updates the window and calls `GdiFlush`. The [UI harness](../src/ui_test.rs) cycles 10 strings, including a calculation. This measures synchronous app work after text is supplied.
 3. **Reopening** hides the window before each sample. Timing starts just before delivering `WM_HOTKEY` directly to the launcher and ends at `GdiFlush`. The benchmark excludes the physical key press, hook delivery, compositor presentation and monitor refresh. A separate check verifies registered shortcut delivery and edit focus.
 4. **First paint** starts immediately before the test process creates the window. Process startup, loading the test executable, waiting for every icon and full app discovery are outside this timer.
-5. **Percentiles** use the element at zero-based index `floor(N × p / 100)` after sorting. For even sample counts the median is the upper middle observation. With only 25 samples the reopen p99 is the maximum. Treat tail estimates as approximate.
+5. **Alias ranking** uses 1,000 synthetic app entries with two unique aliases each. The second alias of each item is queried in rotation. After 100 warm-ups, all 2,000 timed lookups verify the top result. Query construction and verification are outside the timer.
+6. **Direct command** delivers a registered Search Files shortcut ID using `WM_HOTKEY` to hidden Kite and measures through `GdiFlush`. It includes opening the Files view. It excludes physical key delivery and querying the file index.
+7. **Percentiles** use the element at zero-based index `floor(N × p / 100)` after sorting. For even sample counts the median is the upper middle observation. With only 25 samples the reopen p99 is the maximum. Treat tail estimates as approximate.
 
 ## Run it yourself
+
+The 0.4.0 release measurements used the same Windows session while locked. A development run before locking verified registered launcher delivery, foreground and input focus. Windows blocked the separate foreground test once the PC locked. The recorded run used `record.ps1 -LockedSession`, which skips that input check and labels the session in build metadata. Session state affects drawing and memory. The observed differences cannot be attributed solely to code changes.
 
 Use a normal interactive Windows session. Quit Kite from its tray menu first. The UI test shows and hides a real window and briefly takes focus. Run from the repository root.
 

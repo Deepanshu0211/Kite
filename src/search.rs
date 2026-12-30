@@ -1,6 +1,10 @@
 //! Immutable search keys and bounded top-k retrieval. Searching performs no I/O.
-use crate::catalog::Apps;
+use crate::{
+    catalog::Apps,
+    shortcuts::{Binding, Bindings},
+};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -72,6 +76,7 @@ pub struct Item {
     pub target: String,
     pub kind: Kind,
     pub usage: Usage,
+    pub binding: Option<Arc<Binding>>,
     key: String,
     alias: String,
     initials: String,
@@ -108,6 +113,7 @@ impl Item {
             target: target.into(),
             kind,
             usage: Usage::default(),
+            binding: None,
             key,
             alias: alias.into(),
             initials,
@@ -129,6 +135,18 @@ impl Item {
         matches!(self.kind, Kind::App | Kind::Folder | Kind::Command)
     }
     fn score(&self, q: &str) -> Option<i32> {
+        if let Some(binding) = &self.binding {
+            let mut prefix = false;
+            for alias in &binding.aliases {
+                if alias == q {
+                    return Some(12000);
+                }
+                prefix |= alias.starts_with(q);
+            }
+            if prefix && self.key != q {
+                return Some(9000);
+            }
+        }
         if self.key == q {
             return Some(10000);
         }
@@ -136,17 +154,20 @@ impl Item {
         if self.key.starts_with(q) {
             return Some(8000 - len);
         }
-        if self.initials == q || self.alias.split_ascii_whitespace().any(|s| s == q) {
+        if self.initials == q
+            || (!self.alias.is_empty() && self.alias.split_ascii_whitespace().any(|s| s == q))
+        {
             return Some(8200 - len);
         }
         if let Some(pos) = self.key.find(q) {
             let boundary = matches!(self.key.as_bytes()[pos - 1], b' ' | b'-' | b'.' | b'_');
             return Some(if boundary { 7300 } else { 6400 } - len - pos as i32);
         }
-        if self
-            .alias
-            .split_ascii_whitespace()
-            .any(|s| s.starts_with(q))
+        if !self.alias.is_empty()
+            && self
+                .alias
+                .split_ascii_whitespace()
+                .any(|s| s.starts_with(q))
         {
             return Some(6100 - len);
         }
@@ -275,6 +296,11 @@ pub fn catalog(apps: &Apps, history: &History) -> Vec<Item> {
             ":refresh",
             "reindex rescan apps reload",
         ),
+        (
+            "Manage Shortcuts",
+            ":bindings",
+            "aliases hotkeys bindings keybinds",
+        ),
         ("Change Hotkey", ":hotkey", "shortcut keybinding settings"),
         ("Kite Shortcuts", ":help", "keyboard shortcuts help"),
         ("Quit Kite", ":quit", "exit close"),
@@ -287,6 +313,29 @@ pub fn catalog(apps: &Apps, history: &History) -> Vec<Item> {
         }
     }
     all
+}
+
+pub fn attach_bindings(items: &mut [Item], bindings: &Bindings) {
+    for item in items {
+        item.binding = bindings.get(&item.target).cloned();
+    }
+}
+
+#[test]
+fn custom_alias_beats_pinned_exact_name_and_respects_scope() {
+    let mut items = catalog(&vec![("Seek".into(), "test".into())], &History::new());
+    items[0].usage.pinned = true;
+    let bindings = Bindings::from([(
+        ":find".into(),
+        Binding::parse("seek, Find Docs", None).unwrap().into(),
+    )]);
+    attach_bindings(&mut items, &bindings);
+    for q in ["sEeK", "seE", "Find D", "find docs"] {
+        assert_eq!(items[rank(&items, q, Scope::All)[0]].target, ":find");
+    }
+    assert_eq!(rank(&items, "seek", Scope::Apps)[0], 0);
+    attach_bindings(&mut items, &Bindings::new());
+    assert_eq!(rank(&items, "seek", Scope::All)[0], 0);
 }
 
 pub const LIMIT: usize = 100;

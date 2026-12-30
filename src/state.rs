@@ -1,3 +1,4 @@
+mod bindings;
 mod tools;
 mod workers;
 const EXPIRE: usize = 3;
@@ -10,6 +11,7 @@ use kite::{
     catalog::{self, Apps},
     math,
     search::{self, Item, Kind, Scope},
+    shortcuts::{Chord, PRESETS},
     storage::{self, Prefs},
 };
 use kite::{clipboard::Clips, exclusions::Exclusions};
@@ -36,6 +38,8 @@ pub enum View {
     #[default]
     Main,
     Hotkeys,
+    Editor,
+    Manage,
     Help,
     Privacy,
 }
@@ -47,6 +51,7 @@ pub enum Action {
     Web,
     Help,
     Hotkey,
+    Edit,
     Privacy,
     Remove,
     Parent,
@@ -56,6 +61,7 @@ pub enum Action {
 impl Action {
     pub fn label(self, item: Option<&Item>) -> &'static str {
         match self {
+            Self::Edit => "Hotkeys & Aliases",
             Self::Privacy => "Clipboard Settings",
             Self::Remove => "Delete Entry",
             Self::Clear => "Clear History…",
@@ -96,6 +102,7 @@ impl Action {
             Self::Web => "Ctrl  Enter",
             Self::Help => "Ctrl  /",
             Self::Hotkey => "Ctrl  ,",
+            Self::Edit => "Ctrl  E",
         }
     }
 }
@@ -137,7 +144,11 @@ pub struct App {
     pub notice: String,
     pub menu: Option<usize>,
     pub hover: Option<usize>,
-    pub key: Option<usize>,
+    pub key: Option<Chord>,
+    pub draft: bindings::Draft,
+    registered: HashMap<usize, usize>,
+    #[cfg(test)]
+    fail_save: bool,
     pub folder: Option<String>,
     pub file_status: String,
     pub refreshing: bool,
@@ -175,12 +186,16 @@ impl App {
                 worker.post(Event::Icon(t, icon));
             }
         });
-        let prefs = Prefs::load();
+        let prefs = if cfg!(test) {
+            Prefs::default()
+        } else {
+            Prefs::load()
+        };
         let source = storage::load_apps();
         let index = search::catalog(&source, &prefs.history);
-        let key = [prefs.hotkey, 1, 2, 5]
+        let key = [prefs.hotkey, PRESETS[1], PRESETS[2], PRESETS[5]]
             .into_iter()
-            .find(|&i| i < KEYS.len() && register(hwnd, i));
+            .find(|&i| !prefs.bindings.values().any(|b| b.chord == Some(i)) && register(hwnd, i));
         let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
         let mut app = Self {
             hwnd,
@@ -198,6 +213,10 @@ impl App {
             menu: None,
             hover: None,
             key,
+            draft: bindings::Draft::default(),
+            registered: HashMap::new(),
+            #[cfg(test)]
+            fail_save: false,
             folder: None,
             file_status: String::new(),
             refreshing: false,
@@ -225,15 +244,26 @@ impl App {
         if app.prefs.clips && !cfg!(test) && !app.set_listener(true) {
             app.prefs.clips = false;
         }
+        app.sync_bindings(None);
         app.notify(NIM_ADD);
         app.refresh(false);
         app
     }
-    pub fn key_label(&self) -> &'static str {
-        self.key.map(|i| KEYS[i].0).unwrap_or("No hotkey")
+    pub fn key_label(&self) -> String {
+        self.key
+            .map(|k| k.to_string())
+            .unwrap_or_else(|| "No hotkey".into())
+    }
+    pub fn key_row(&self) -> usize {
+        self.key.map_or(0, |k| {
+            PRESETS
+                .iter()
+                .position(|&p| p == k)
+                .unwrap_or(PRESETS.len())
+        })
     }
     fn notify(&self, op: u32) {
-        tray(self.hwnd, self.logo, op, self.key_label());
+        tray(self.hwnd, self.logo, op, &self.key_label());
     }
     fn refresh(&mut self, manual: bool) {
         self.refresh_notice |= manual;
@@ -267,6 +297,7 @@ impl App {
                     if !apps.is_empty() {
                         self.source = apps;
                         self.index = search::catalog(&self.source, &self.prefs.history);
+                        self.sync_bindings(None);
                         if self.refresh_notice {
                             self.toast(&format!("{} applications found", self.source.len()));
                         }
@@ -343,6 +374,26 @@ impl App {
     pub fn visible(&self) -> bool {
         unsafe { IsWindowVisible(self.hwnd) != 0 }
     }
+    fn place_edit(&self, aliases: bool) {
+        let c = &self.canvas;
+        let (x, y, width) = if aliases {
+            (38, 121, paint::WIDTH - 76)
+        } else {
+            (54, 19, paint::WIDTH - 164)
+        };
+        unsafe {
+            SendMessageW(self.edit, WM_SETFONT, c.input as usize, 0);
+            SetWindowPos(
+                self.edit,
+                null_mut(),
+                c.px(x),
+                c.px(y),
+                c.px(width),
+                c.px(29),
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+    }
     pub fn show(&mut self) {
         let (scale, x, y) = position(paint::WIDTH, paint::HEIGHT);
         if self.canvas.scale != scale {
@@ -366,24 +417,24 @@ impl App {
                     c.px(paint::HEIGHT),
                     SWP_NOACTIVATE,
                 );
-                SendMessageW(self.edit, WM_SETFONT, c.input as usize, 0);
-                SetWindowPos(
-                    self.edit,
-                    null_mut(),
-                    c.px(54),
-                    c.px(19),
-                    c.px(paint::WIDTH - 164),
-                    c.px(29),
-                    SWP_NOZORDER | SWP_NOACTIVATE,
-                );
+                self.place_edit(false);
             }
         }
         self.notice.clear();
         self.reload_filters();
         self.scope = Scope::All;
         self.set_query("");
-        if self.key.is_none() {
+        if self.key != Some(self.prefs.hotkey) {
             self.toast("Hotkey unavailable. Press Ctrl + ,");
+        } else if self
+            .prefs
+            .bindings
+            .values()
+            .filter(|b| b.chord.is_some())
+            .count()
+            != self.registered.len()
+        {
+            self.toast("Check Manage Shortcuts for inactive keys");
         }
         unsafe {
             ShowWindow(self.hwnd, SW_SHOW);
@@ -397,6 +448,7 @@ impl App {
         }
         self.menu = None;
         self.hover = None;
+        self.draft = bindings::Draft::default();
         self.reset_search();
         if self.is_clips() {
             self.query.clear();
@@ -414,6 +466,10 @@ impl App {
         }
     }
     fn set_query(&mut self, q: &str) {
+        if self.view == View::Editor {
+            self.place_edit(false);
+            self.draft = bindings::Draft::default();
+        }
         self.view = View::Main;
         self.query = q.into();
         unsafe {
@@ -434,6 +490,13 @@ impl App {
         self.menu = None;
         self.hover = None;
         self.confirm_clear = false;
+        if self.view == View::Editor {
+            self.place_edit(false);
+            HINT_TEXT.set(self.hint());
+            unsafe {
+                SetWindowTextW(self.edit, wide(&self.query).as_ptr());
+            }
+        }
         self.view = view;
         if view == View::Main && self.is_clips() && self.reader.is_none() {
             self.scope = Scope::All;
@@ -443,7 +506,7 @@ impl App {
             }
         }
         self.selected = if view == View::Hotkeys {
-            self.key.unwrap_or(0)
+            self.key_row()
         } else {
             0
         };
@@ -584,6 +647,7 @@ impl App {
             } else {
                 if i.pinnable() && self.in_catalog() {
                     out.push(Action::Pin);
+                    out.push(Action::Edit);
                 }
                 if i.kind != Kind::Answer {
                     out.push(Action::Copy);
@@ -615,6 +679,7 @@ impl App {
         self.invalidate();
         let item = self.current().cloned();
         match a {
+            Action::Edit => self.edit_binding(),
             Action::Parent => self.open_parent(),
             Action::Exclude => self.exclude_folder(),
             Action::Privacy => self.page(View::Privacy),
@@ -687,6 +752,7 @@ impl App {
             ":filters" => self.edit_filters(),
             ":refresh" => self.refresh(true),
             ":browse" => self.set_query(r"~\"),
+            ":bindings" => self.manage(),
             ":help" => self.page(View::Help),
             ":hotkey" => self.page(View::Hotkeys),
             ":quit" => unsafe { PostQuitMessage(0) },
@@ -718,24 +784,9 @@ impl App {
             View::Main => self.act(Action::Open),
             View::Help => self.page(View::Main),
             View::Privacy => self.privacy_action(),
-            View::Hotkeys => {
-                let next = self.selected;
-                if self.key != Some(next) {
-                    if !register(self.hwnd, next) {
-                        self.toast("That hotkey is already in use");
-                        return;
-                    }
-                    if let Some(old) = self.key {
-                        unregister(self.hwnd, old);
-                    }
-                    self.key = Some(next);
-                    self.prefs.hotkey = next;
-                    self.save();
-                    self.notify(NIM_MODIFY);
-                }
-                self.page(View::Main);
-                self.toast(&format!("Hotkey set to {}", self.key_label()));
-            }
+            View::Hotkeys => self.launcher_choice(),
+            View::Editor => self.save_editor(),
+            View::Manage => self.edit_binding(),
         }
     }
     fn move_by(&mut self, delta: isize, wrap: bool) {
@@ -753,14 +804,14 @@ impl App {
         self.hover = None;
         if let Some(m) = self.menu {
             self.menu = Some(step(m, delta, self.actions().len(), wrap));
-        } else if self.view == View::Main {
+        } else if matches!(self.view, View::Main | View::Manage) {
             self.selected = step(self.selected, delta, self.rows.len(), wrap);
             self.reveal();
         } else if self.view == View::Privacy {
             self.confirm_clear = false;
             self.selected = step(self.selected, delta, self.privacy_rows().len(), wrap);
         } else if self.view == View::Hotkeys {
-            self.selected = step(self.selected, delta, KEYS.len(), wrap);
+            self.selected = step(self.selected, delta, PRESETS.len() + 1, wrap);
         }
         self.invalidate();
     }
@@ -783,6 +834,9 @@ impl App {
         self.invalidate();
     }
     pub fn keypress(&mut self, vk: u16) -> bool {
+        if self.view == View::Editor {
+            return self.editor_key(vk);
+        }
         let ctrl = key_down(VK_CONTROL);
         let shift = key_down(VK_SHIFT);
         if vk == VK_ESCAPE {
@@ -813,6 +867,7 @@ impl App {
             VK_OEM_COMMA if ctrl => self.page(View::Hotkeys),
             VK_OEM_2 if ctrl => self.page(View::Help),
             _ if self.view != View::Main => return false,
+            VK_E if ctrl => self.act(Action::Edit),
             0x4b if ctrl => self.actions_toggle(),
             0x50 if ctrl => self.act(Action::Pin),
             0x43 if ctrl && shift => self.act(Action::Copy),
@@ -830,6 +885,12 @@ impl App {
         let x = ((lp as i16) as f32 / self.canvas.scale) as i32;
         let y = (((lp >> 16) as i16) as f32 / self.canvas.scale) as i32;
         let click = msg == WM_LBUTTONUP || msg == WM_RBUTTONUP;
+        if self.view == View::Editor {
+            if msg == WM_LBUTTONUP {
+                self.editor_click(x, y);
+            }
+            return;
+        }
         if self.menu.is_some() {
             let n = self.actions().len();
             let top = paint::TOP;
@@ -857,7 +918,7 @@ impl App {
         let len = if self.view == View::Privacy {
             self.privacy_rows().len()
         } else if self.view == View::Hotkeys {
-            KEYS.len()
+            PRESETS.len() + 1
         } else {
             self.rows.len()
         };
@@ -905,16 +966,16 @@ impl App {
                     self.refresh_clips();
                 }
             }
-            WM_HOTKEY => self.toggle(),
+            WM_HOTKEY => self.hotkey(wp),
             OPEN => self.show(),
             BLUR => {
                 if self.visible() && unsafe { GetForegroundWindow() != self.hwnd } {
                     self.hide();
                 }
             }
-            CHANGE => {
+            CHANGE if self.view == View::Main => {
                 let q = text(self.edit);
-                if q != self.query && self.view == View::Main {
+                if q != self.query {
                     self.query = q;
                     self.notice.clear();
                     self.search(false);
@@ -939,7 +1000,7 @@ impl App {
             WM_CLOSE => self.hide(),
             TRAY_MSG => match lp as u32 {
                 WM_LBUTTONUP => self.show(),
-                WM_RBUTTONUP => match tray_menu(self.hwnd, self.key_label()) {
+                WM_RBUTTONUP => match tray_menu(self.hwnd, &self.key_label()) {
                     1 => self.show(),
                     2 => {
                         self.show();
@@ -966,6 +1027,9 @@ impl Drop for App {
         self.set_listener(false);
         if let Some(i) = self.key {
             unregister(self.hwnd, i);
+        }
+        for &id in self.registered.keys() {
+            unregister_id(self.hwnd, id);
         }
         self.notify(NIM_DELETE);
     }

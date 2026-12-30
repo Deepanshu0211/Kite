@@ -1,10 +1,7 @@
 //! Immediate-mode GDI drawing over a double buffer. Layout is in 96-DPI units.
 use super::*;
-use crate::{
-    native::{KEYS, wide},
-    state::View,
-};
-use kite::search::Kind;
+use crate::{native::wide, state::View};
+use kite::{search::Kind, shortcuts::PRESETS};
 
 pub const WIDTH: i32 = 656;
 pub const HEIGHT: i32 = 456;
@@ -102,10 +99,15 @@ impl Canvas {
             SelectObject(dc, GetStockObject(DC_BRUSH));
             let frame = Frame { f: self, dc };
             frame.draw(app);
-            if app.view == View::Main {
-                SetViewportOrgEx(dc, self.px(54), self.px(19), null_mut());
+            if app.view == View::Main || app.view == View::Editor && app.draft.target.is_some() {
+                let (x, y) = if app.view == View::Editor {
+                    (38, 121)
+                } else {
+                    (54, 19)
+                };
+                SetViewportOrgEx(dc, self.px(x), self.px(y), null_mut());
                 SendMessageW(app.edit, WM_PRINTCLIENT, dc as usize, PRF_CLIENT as isize);
-                if app.query.is_empty() {
+                if GetWindowTextLengthW(app.edit) == 0 {
                     SelectObject(dc, self.input);
                     SetTextColor(dc, HINT);
                     let mut rect = RECT {
@@ -302,6 +304,7 @@ impl Frame<'_> {
                     state::Action::Web => "\u{e774}",
                     state::Action::Help => "\u{e897}",
                     state::Action::Hotkey => "\u{e765}",
+                    state::Action::Edit => "\u{e70f}",
                     state::Action::Pin => "\u{e718}",
                 };
                 self.label(mark, 19, y, 30, ROW, f.glyph, SUB, CENTER);
@@ -468,7 +471,7 @@ impl Frame<'_> {
                     Kind::Folder => ("\u{e8b7}", 0xffc75c),
                     Kind::File => ("\u{e8a5}", 0xb1becd),
                     Kind::Command => match item.target.as_str() {
-                        ":hotkey" | ":help" => ("\u{e765}", 0xf2ac82),
+                        ":hotkey" | ":help" | ":bindings" => ("\u{e765}", 0xf2ac82),
                         ":refresh" => ("\u{e72c}", 0x68ceab),
                         ":quit" => ("\u{e7e8}", 0xff8977),
                         ":clips" | ":privacy" => ("\u{e77f}", 0xb7bbc3),
@@ -515,11 +518,13 @@ impl Frame<'_> {
                 );
                 continue;
             }
+            let bound = item.binding.as_ref();
+            let offset = if bound.is_some() { 64 } else { 0 };
             self.label(
                 &item.name,
                 62,
                 y - 1,
-                WIDTH - 216,
+                WIDTH - 216 - offset,
                 ROW,
                 if item.kind == Kind::Answer {
                     f.bold
@@ -534,14 +539,27 @@ impl Frame<'_> {
                 LEFT,
             );
             if item.usage.pinned {
-                self.label("\u{e718}", WIDTH - 154, y, 22, ROW, f.mini, ACCENT, CENTER);
-            }
-            if i == a.selected || item.kind != Kind::App {
                 self.label(
-                    item.kind.label(),
-                    WIDTH - 132,
+                    "\u{e718}",
+                    WIDTH - 154 - offset,
+                    y,
+                    22,
+                    ROW,
+                    f.mini,
+                    ACCENT,
+                    CENTER,
+                );
+            }
+            if bound.is_some() || i == a.selected || item.kind != Kind::App {
+                self.label(
+                    if a.unavailable(item) {
+                        "Hotkey inactive"
+                    } else {
+                        bound.map_or(item.kind.label(), |b| &b.label)
+                    },
+                    WIDTH - 132 - offset,
                     y - 1,
-                    106,
+                    106 + offset,
                     ROW,
                     f.meta,
                     if i == a.selected { SUB } else { HINT },
@@ -608,13 +626,238 @@ impl Frame<'_> {
         self.fill(0, 0, 1, HEIGHT, 0, EDGE);
         self.fill(WIDTH - 1, 0, 1, HEIGHT, 0, EDGE);
     }
+
+    fn editor(&self, a: &App) {
+        let f = self.f;
+        let draft = &a.draft;
+        let aliases = draft.target.is_some();
+        self.label("\u{e72b}", 17, 0, 31, 62, f.glyph, SUB, CENTER);
+        self.label(&draft.name, 56, 0, WIDTH - 155, 62, f.input, TEXT, LEFT);
+        self.key("Esc", WIDTH - 53, 21, 33);
+        if aliases {
+            self.label("Aliases", 24, 69, 180, 37, f.bold, TEXT, LEFT);
+            self.label(
+                "Separate with commas",
+                WIDTH - 245,
+                69,
+                220,
+                37,
+                f.small,
+                HINT,
+                RIGHT,
+            );
+            self.fill(
+                22,
+                108,
+                WIDTH - 44,
+                52,
+                9,
+                if draft.recording { EDGE } else { ACCENT },
+            );
+            self.fill(23, 109, WIDTH - 46, 50, 8, BG);
+        } else {
+            self.label("\u{e765}", 0, 83, WIDTH, 44, f.glyph, ACCENT, CENTER);
+            self.label(
+                "Choose how to open Kite",
+                0,
+                123,
+                WIDTH,
+                34,
+                f.bold,
+                TEXT,
+                CENTER,
+            );
+        }
+        self.label("Global hotkey", 24, 177, 260, 36, f.bold, TEXT, LEFT);
+        self.label(
+            if draft.recording {
+                "Stop recording"
+            } else {
+                "Record"
+            },
+            WIDTH - 230,
+            177,
+            164,
+            36,
+            f.small,
+            SUB,
+            RIGHT,
+        );
+        self.key("Tab", WIDTH - 56, 185, 33);
+        self.fill(
+            22,
+            216,
+            WIDTH - 44,
+            55,
+            9,
+            if draft.recording { ACCENT } else { LINE },
+        );
+        self.fill(
+            23,
+            217,
+            WIDTH - 46,
+            53,
+            8,
+            if draft.recording {
+                rgb(0x30211f)
+            } else {
+                HOVER
+            },
+        );
+        self.label(
+            "\u{e765}",
+            34,
+            216,
+            28,
+            55,
+            f.glyph,
+            if draft.recording { ACCENT } else { SUB },
+            CENTER,
+        );
+        let label = if draft.recording {
+            "Press a shortcut…".into()
+        } else {
+            draft
+                .chord
+                .map(|k| k.to_string())
+                .unwrap_or_else(|| "Click to record a shortcut".into())
+        };
+        self.label(
+            &label,
+            76,
+            216,
+            WIDTH - 120,
+            55,
+            f.normal,
+            if draft.recording {
+                ACCENT
+            } else if draft.chord.is_some() {
+                TEXT
+            } else {
+                HINT
+            },
+            LEFT,
+        );
+        let can_clear = aliases && draft.chord.is_some();
+        let tip = if draft.recording {
+            "Hold Ctrl or Alt, then press a letter, number, Space or F-key."
+        } else if can_clear {
+            "Works even when Kite is hidden."
+        } else if aliases {
+            "You can save aliases and hotkeys separately."
+        } else {
+            "Choose Windows key in Change Hotkey to switch back."
+        };
+        self.label(tip, 24, 273, WIDTH - 152, 37, f.small, HINT, LEFT);
+        if can_clear {
+            self.label(
+                "Clear hotkey",
+                WIDTH - 144,
+                273,
+                119,
+                37,
+                f.meta,
+                SUB,
+                RIGHT,
+            );
+        }
+        if !draft.error.is_empty() {
+            self.label(&draft.error, 24, 327, WIDTH - 48, 44, f.meta, ACCENT, LEFT);
+        } else if draft.recording && aliases && draft.chord.is_some() {
+            self.label(
+                "Backspace removes the hotkey",
+                24,
+                327,
+                WIDTH - 48,
+                44,
+                f.meta,
+                SUB,
+                LEFT,
+            );
+        }
+        self.label("Cancel", 23, FOOT, 85, 46, f.meta, SUB, LEFT);
+        self.label(
+            if draft.recording {
+                "Stop recording"
+            } else {
+                "Save"
+            },
+            WIDTH - 270,
+            FOOT,
+            179,
+            46,
+            f.meta,
+            TEXT,
+            RIGHT,
+        );
+        self.key(
+            if draft.recording { "Tab" } else { "Enter" },
+            WIDTH - 76,
+            FOOT + 13,
+            52,
+        );
+        self.border();
+    }
+
+    fn manager(&self, a: &App) {
+        let f = self.f;
+        if a.rows.is_empty() {
+            self.label("\u{e765}", 0, 193, WIDTH, 36, f.glyph, ACCENT, CENTER);
+            self.label("No shortcuts yet", 0, 230, WIDTH, 34, f.bold, TEXT, CENTER);
+            self.label(
+                "Select an app or command and press Ctrl + E",
+                0,
+                264,
+                WIDTH,
+                27,
+                f.meta,
+                HINT,
+                CENTER,
+            );
+        }
+        for (i, item) in a.rows.iter().enumerate().skip(a.start).take(ROWS) {
+            let y = TOP + ROW * (i - a.start) as i32;
+            self.highlight(a, i, y);
+            self.label(&item.name, 25, y, 242, ROW, f.normal, TEXT, LEFT);
+            if let Some(b) = &item.binding {
+                self.label(&b.aliases.join(", "), 277, y, 177, ROW, f.meta, SUB, LEFT);
+                let inactive = a.unavailable(item);
+                let label = if inactive {
+                    "Inactive"
+                } else if b.chord.is_some() {
+                    &b.label
+                } else {
+                    ""
+                };
+                self.label(
+                    label,
+                    WIDTH - 194,
+                    y,
+                    168,
+                    ROW,
+                    f.meta,
+                    if inactive { ACCENT } else { SUB },
+                    RIGHT,
+                );
+            }
+        }
+    }
+
     fn page(&self, a: &App) {
+        if a.view == View::Editor {
+            self.editor(a);
+            return;
+        }
+        let manage = a.view == View::Manage;
+
         let f = self.f;
         self.label("\u{e72b}", 17, 0, 31, 66, f.glyph, SUB, CENTER);
         let keys = a.view == View::Hotkeys;
         let privacy = a.view == View::Privacy;
         self.label(
-            if privacy {
+            if manage {
+                "Manage Shortcuts"
+            } else if privacy {
                 "Clipboard Settings"
             } else if keys {
                 "Change Hotkey"
@@ -631,7 +874,9 @@ impl Frame<'_> {
         );
         self.key("Esc", WIDTH - 53, 22, 33);
         self.label(
-            if privacy {
+            if manage {
+                "Select an item and press Enter to edit its aliases and hotkey"
+            } else if privacy {
                 "Text only  ·  Up to 50 entries  ·  Cleared when Kite quits"
             } else if keys {
                 "Choose a shortcut to show or hide Kite"
@@ -646,7 +891,9 @@ impl Frame<'_> {
             HINT,
             LEFT,
         );
-        if privacy {
+        if manage {
+            self.manager(a);
+        } else if privacy {
             for (i, (key, value)) in a.privacy_rows().iter().enumerate() {
                 let y = TOP + ROW * i as i32;
                 self.highlight(a, i, y);
@@ -689,30 +936,38 @@ impl Frame<'_> {
                 LEFT,
             );
         } else if keys {
-            for (i, (key, _, _)) in KEYS.iter().enumerate() {
+            for (i, key) in PRESETS.iter().enumerate() {
                 let y = TOP + ROW * i as i32;
                 self.highlight(a, i, y);
-                self.label(key, 26, y, 300, ROW, f.normal, TEXT, LEFT);
-                if a.key == Some(i) {
+                self.label(&key.to_string(), 26, y, 300, ROW, f.normal, TEXT, LEFT);
+                if a.key == Some(*key) {
                     self.label("Active", WIDTH - 114, y, 88, ROW, f.meta, ACCENT, RIGHT);
                 }
             }
-            self.label(
-                "Press Enter to apply. Ctrl + Esc opens the Windows Start menu.",
-                26,
-                365,
-                WIDTH - 50,
-                32,
-                f.meta,
-                SUB,
-                LEFT,
-            );
+            let y = TOP + ROW * PRESETS.len() as i32;
+            self.highlight(a, PRESETS.len(), y);
+            self.label("Record a shortcut…", 26, y, 300, ROW, f.normal, TEXT, LEFT);
+            if a.key_row() == PRESETS.len() {
+                self.label(
+                    &a.key_label(),
+                    WIDTH - 280,
+                    y,
+                    254,
+                    ROW,
+                    f.meta,
+                    ACCENT,
+                    RIGHT,
+                );
+            }
         } else {
             for (i, (title, key)) in [
-                ("Show or hide Kite", a.key_label()),
+                ("Show or hide Kite", a.key_label().as_str()),
                 ("Search indexed files", "Ctrl + F"),
-                ("Clipboard history", "Ctrl + H"),
-                ("Clipboard settings", "Ctrl + Shift + H"),
+                (
+                    "Clipboard history  /  Settings",
+                    "Ctrl + H  /  Ctrl + Shift + H",
+                ),
+                ("Edit hotkeys and aliases", "Ctrl + E"),
                 ("Filters or browse a folder", "Tab"),
                 ("Pin or unpin the selected result", "Ctrl + P"),
                 ("Actions  /  Change hotkey", "Ctrl + K  /  Ctrl + ,"),

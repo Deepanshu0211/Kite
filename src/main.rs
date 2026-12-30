@@ -179,7 +179,22 @@ fn create() -> Option<HWND> {
 }
 
 fn dispatch(m: &MSG) {
-    if m.message == WM_KEYDOWN && with_app(|app| app.keypress(m.wParam as u16)) {
+    if matches!(m.message, WM_KEYDOWN | WM_SYSKEYDOWN)
+        && with_app(|app| {
+            if app.view == state::View::Editor {
+                if m.lParam & (1 << 30) != 0
+                    && (app.draft.recording
+                        || native::key_down(VK_CONTROL)
+                        || native::key_down(VK_MENU)
+                        || matches!(m.wParam as u16, VK_RETURN | VK_TAB))
+                {
+                    return true;
+                }
+                return app.keypress(m.wParam as u16);
+            }
+            m.message == WM_KEYDOWN && app.keypress(m.wParam as u16)
+        })
+    {
         return;
     }
     unsafe {

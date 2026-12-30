@@ -1,6 +1,6 @@
 # Capture a new version on an interactive Windows x64 desktop. No GitHub writes.
 [CmdletBinding()]
-param()
+param([switch] $LockedSession)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
@@ -21,7 +21,13 @@ try {
     cargo build --release --locked --bin kite
     if ($LASTEXITCODE -ne 0) { throw 'Cannot build the release binary.' }
     $exe = Join-Path $workspace.target_directory 'release\kite.exe'
-    & (Join-Path $PSScriptRoot 'run.ps1') -OutputDirectory $samples | Tee-Object -Variable log | Out-Host
+    $previousMode = $env:KITE_BENCH_LOCKED
+    try {
+        $env:KITE_BENCH_LOCKED = if ($LockedSession) { '1' } else { $null }
+        & (Join-Path $PSScriptRoot 'run.ps1') -OutputDirectory $samples | Tee-Object -Variable log | Out-Host
+    } finally {
+        $env:KITE_BENCH_LOCKED = $previousMode
+    }
     $text = $log -join [Environment]::NewLine
     $appCount = [regex]::Match($text,'Discovered (\d+) apps')
     $entryCount = [regex]::Match($text,'(\d+) entries, 10000 searches')
@@ -53,6 +59,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Cannot read the Rust version.' }
     $build = [ordered]@{
         version = $version
+        desktop = if ($LockedSession) { "locked" } else { "interactive" }
         cpu = $cpu.Name.Trim()
         os = "$($system.Caption) $($system.Version) x64"
         scale_percent = [int][math]::Round(100 * [double]::Parse($scale.Groups[1].Value, [cultureinfo]::InvariantCulture))

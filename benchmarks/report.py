@@ -22,6 +22,8 @@ TIMES = {
     "expanded": ("Rank 10,000 entries", 2000, "ms"),
     "indexed": ("Indexed file lookup", 25, "ms"),
     "history": ("Filter 50 sample clips", 2000, "µs"),
+    "aliases": ("Rank 1,000 items with 2,000 aliases", 2000, "\u00b5s"),
+    "command": ("Search Files hotkey to drawing", 25, "ms"),
     "typing": ("Edit to drawing", 120, "ms"),
     "reopen": ("Reopen to drawing", 25, "ms"),
     "first_frame": ("First drawing", 1, "ms"),
@@ -70,8 +72,11 @@ def read_build(path):
         require(type(record[key]) is int and record[key] > 0, f"Invalid {key} for {v}")
     for key in ("cpu", "os", "rust"):
         require(re.fullmatch(r"[\w .()+@,-]{1,150}", record[key]), f"Invalid {key} for {v}")
+    if version(v) >= (0, 4, 0):
+        require(record.get("desktop") in ("locked", "interactive"), "Unknown desktop mode")
     series = {k: n for k, (_, n, _) in TIMES.items()
-              if version(v) >= (0, 3, 0) or k not in ("indexed", "history")}
+              if (version(v) >= (0, 3, 0) or k not in ("indexed", "history"))
+              and (version(v) >= (0, 4, 0) or k not in ("aliases", "command"))}
     actual = {p.stem for p in path.parent.glob("*.csv")}
     require(actual == set(series), f"Unexpected or missing series in {v}: {actual ^ set(series)}")
     record["results"] = {k: read_series(path.parent / f"{k}.csv", n) for k, n in series.items()}
@@ -87,7 +92,7 @@ def record(source):
     meta = json.loads((source / "build.json").read_text(encoding="utf-8-sig"))
     v = meta["version"]
     version(v)
-    require(set(meta) == {"version", "apps", "entries", "cpu", "os", "rust", "scale_percent",
+    require(set(meta) == {"version", "apps", "entries", "cpu", "os", "rust", "scale_percent", "desktop",
                           "sha256", *SIZES}, "Unexpected build metadata")
     target = BASE / f"v{v}"
     require(not target.exists(), f"Refusing to overwrite {target.name}")
@@ -133,6 +138,7 @@ def table(headers, rows):
 def comparison(builds):
     headers = ["Metric"] + [f"[v{b['version']}]({URL}/releases/tag/v{b['version']})" for b in builds]
     rows = [["Apps / local entries", *(f"{b['apps']} / {b['entries']}" for b in builds)]]
+    rows.append(["Desktop session", *(b.get("desktop", "interactive").title() for b in builds)])
     for key, (label, count, unit) in TIMES.items():
         row = [label + (" · median" if count > 1 else "")]
         for b in builds:
@@ -141,7 +147,11 @@ def comparison(builds):
         rows.append(row)
     for key, (label, unit) in SIZES.items():
         rows.append([label, *(f"{number(b[key], unit)} {unit}" for b in builds)])
-    return table(headers, rows)
+    note = ""
+    if any(b.get("desktop") == "locked" for b in builds):
+        note = ("\n\n**Locked sessions** measure app work through GDI flush without foreground input delivery. "
+                "Focus and desktop load differ. Compare UI times only within the same session type.")
+    return table(headers, rows) + note
 
 
 def full_report(builds, raw_base=""):

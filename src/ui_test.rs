@@ -68,7 +68,10 @@ fn ui_latency() {
             app.canvas.preview(app, "home");
             true
         });
-        if with_app(|a| a.key == Some(0)) {
+        assert!(with_app(|a| a.key == Some(kite::shortcuts::WINDOWS)));
+        if std::env::var_os("KITE_BENCH_LOCKED").is_some() {
+            println!("Locked session: no synthetic input. Foreground delivery is unmeasured.");
+        } else {
             SendMessageW(hwnd, WM_CLOSE, 0, 0);
             drain();
             assert!(winkey::signal());
@@ -125,10 +128,31 @@ fn ui_latency() {
             drain();
         }
         report("reopen", "WM_HOTKEY to GDI flush", show);
+        let mut direct = 0;
         with_app(|app| {
             app.check_modes();
+            direct = app.check_bindings();
             true
         });
+        let mut commands = Vec::with_capacity(25);
+        for _ in 0..25 {
+            SendMessageW(hwnd, WM_CLOSE, 0, 0);
+            drain();
+            let t = Instant::now();
+            SendMessageW(hwnd, WM_HOTKEY, direct, 0);
+            UpdateWindow(hwnd);
+            GdiFlush();
+            commands.push(t.elapsed().as_nanos());
+            assert!(with_app(
+                |app| app.visible() && app.scope == kite::search::Scope::Files
+            ));
+            drain();
+        }
+        report(
+            "command",
+            "Direct Search Files hotkey to GDI flush",
+            commands,
+        );
         drain();
         UI.with(|state| state.replace(None));
         DestroyWindow(hwnd);

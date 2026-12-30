@@ -1,5 +1,12 @@
 # Feature gaps and roadmap
 
+## Delivered in 0.4.0
+
+- [x] **Custom hotkeys** for the launcher and individual apps, commands and catalog folders.
+- [x] **Search aliases** with exact and prefix matches, conflict checks and a shortcut manager.
+
+[Set up a shortcut](docs/custom-shortcuts.md) · [Benchmark results](benchmarks/README.md)
+
 ## Delivered in 0.3.0
 
 - [x] **Global file search** using the Windows Search index, with folder exclusions, stale-result cancellation and an open-parent action.
@@ -11,7 +18,6 @@
 
 | Area | Missing today | What a complete version should do |
 | --- | --- | --- |
-| Keyboard configuration | Six shortcut presets and a few built-in aliases. | Record a custom chord, detect conflicts and assign aliases or hotkeys to individual actions. |
 | Accessibility | Search uses a native edit control. Result rows are custom drawn. | Expose names, roles, selected rows and actions to UI Automation and test high contrast and keyboard-only operation. |
 | Installation and updates | Portable unsigned EXE. Startup is configured manually. | Offer signed builds, opt-in updates, an uninstall path and a start-at-login switch. |
 | Regression coverage | Local tests and Windows 11 x64 measurements. | Add Windows CI, repeatable performance checks and a wider physical-keyboard matrix across layouts, displays and remappers. |

@@ -1,0 +1,14 @@
+{
+  "version": "0.4.0",
+  "desktop": "locked",
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+  "os": "Microsoft Windows 11 Home Single Language 10.0.26300 x64",
+  "scale_percent": 100,
+  "rust": "1.98.1",
+  "apps": 209,
+  "entries": 235,
+  "exe_bytes": 982016,
+  "private_bytes": 4091904,
+  "working_set_bytes": 25505792,
+  "sha256": "bc6228812865a7927db59a05a54e196acb0adaab812f92a3936d00dec8d041a5"
+}

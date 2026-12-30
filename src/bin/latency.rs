@@ -73,6 +73,7 @@ fn main() {
     }
     measure("expanded", &items, 2000);
     drop(items);
+    alias_latency();
     clipboard_latency();
     index_latency();
 }
@@ -136,5 +137,43 @@ fn index_latency() {
         "Windows Search queries: median {:.2} ms, p95 {:.2} ms",
         raw[12] as f64 / 1e6,
         raw[23] as f64 / 1e6
+    );
+}
+
+fn alias_latency() {
+    let catalog: Vec<_> = (0..1000)
+        .map(|i| {
+            let mut item = Item::new(
+                &format!("Example App {i}"),
+                &format!("demo{i}"),
+                Kind::App,
+                "",
+            );
+            item.binding = Some(
+                kite::shortcuts::Binding::parse(&format!("app{i}, tool{i}"), None)
+                    .unwrap()
+                    .into(),
+            );
+            item
+        })
+        .collect();
+    let mut raw = Vec::with_capacity(2000);
+    for i in 0..2100 {
+        let id = i % catalog.len();
+        let query = format!("tool{id}");
+        let t = Instant::now();
+        let matches = black_box(rank(black_box(&catalog), black_box(&query), Scope::All));
+        let ns = t.elapsed().as_nanos();
+        assert_eq!(matches[0], id);
+        if i >= 100 {
+            raw.push(ns);
+        }
+    }
+    samples::export("aliases", &raw);
+    raw.sort_unstable();
+    println!(
+        "Ranking 1,000 items with 2,000 aliases: median {:.2} us, p95 {:.2} us",
+        raw[1000] as f64 / 1e3,
+        raw[1900] as f64 / 1e3
     );
 }

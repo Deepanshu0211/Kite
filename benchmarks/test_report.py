@@ -25,6 +25,8 @@ class HistoryTests(unittest.TestCase):
     def test_live_historical_values(self):
         snapshots = report.history()
         builds = {b["version"]:b for b in snapshots}
+        self.assertNotIn("aliases",builds["0.3.0"]["results"])
+        self.assertIn("command",builds["0.4.0"]["results"])
         self.assertNotIn("indexed",builds["0.2.0"]["results"])
         self.assertEqual(builds["0.3.0"]["results"]["indexed"], (16813300,56525500,58801600))
         rows = list(csv.DictReader(report.summary_csv(snapshots).splitlines()))
@@ -50,7 +52,7 @@ class HistoryTests(unittest.TestCase):
             for b in report.history():
                 shutil.copytree(report.BASE/b["dir"],base/b["dir"])
             source=base/"local"/"test"
-            shutil.copytree(base/"v0.3.0",source)
+            shutil.copytree(base/report.history()[0]["dir"],source)
             meta=json.loads((source/"build.json").read_text(encoding="utf-8-sig"))
             meta["version"]="99.0.0"
             (source/"build.json").write_text(json.dumps(meta))

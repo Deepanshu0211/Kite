@@ -1,6 +1,7 @@
 use crate::{
     catalog::Apps,
     search::{History, Item, Kind, Usage},
+    shortcuts::{Binding, Bindings, Chord, PRESETS},
 };
 use std::{
     env,
@@ -48,7 +49,8 @@ pub fn save_apps(apps: &Apps) {
 
 #[derive(Default)]
 pub struct Prefs {
-    pub hotkey: usize,
+    pub hotkey: Chord,
+    pub bindings: Bindings,
     pub clips: bool,
     pub retention: usize,
     pub history: History,
@@ -60,8 +62,32 @@ impl Prefs {
     fn parse(data: &str) -> Self {
         let mut out = Self::default();
         let mut lines = data.lines();
-        out.hotkey = lines.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        out.hotkey = lines
+            .next()
+            .and_then(|s| {
+                if let Some(id) = s.strip_prefix("!custom\t") {
+                    Chord::decode(id)
+                } else {
+                    PRESETS.get(s.parse::<usize>().ok()?).copied()
+                }
+            })
+            .unwrap_or_default();
         for line in lines {
+            if let Some(entry) = line.strip_prefix("!bind\t") {
+                let mut parts = entry.splitn(3, '\t');
+                if let (Some(target), Some(id), Some(raw)) =
+                    (parts.next(), parts.next(), parts.next())
+                    && !target.is_empty()
+                    && !out.bindings.contains_key(target)
+                    && let Ok(binding) = Binding::parse(raw, Chord::decode(id))
+                    && !binding.empty()
+                    && binding.chord != Some(out.hotkey)
+                    && binding.conflict(&out.bindings, target).is_none()
+                {
+                    out.bindings.insert(target.into(), binding.into());
+                }
+                continue;
+            }
             if let Some(setting) = line.strip_prefix("!clipboard\t") {
                 if let Some((enabled, period)) = setting.split_once('\t') {
                     out.clips = enabled == "1";
@@ -89,7 +115,18 @@ impl Prefs {
         out
     }
     fn encode(&self) -> String {
-        let mut data = format!("{}\n", self.hotkey);
+        let mut data = match PRESETS.iter().position(|&key| key == self.hotkey) {
+            Some(i) => format!("{i}\n"),
+            None => format!("!custom\t{}\n", self.hotkey.id()),
+        };
+        for (target, binding) in &self.bindings {
+            let _ = writeln!(
+                data,
+                "!bind\t{target}\t{}\t{}",
+                binding.chord.map_or(0, Chord::id),
+                binding.aliases.join(",")
+            );
+        }
         let _ = writeln!(data, "!clipboard\t{}\t{}", self.clips as u8, self.retention);
         for (t, u) in &self.history {
             let _ = writeln!(data, "{t}\t{}\t{}\t{}", u.pinned as u8, u.count, u.last);
@@ -143,7 +180,7 @@ mod tests {
     #[test]
     fn prefs_roundtrip() {
         let mut p = Prefs {
-            hotkey: 2,
+            hotkey: PRESETS[2],
             clips: true,
             retention: 2,
             ..Default::default()
@@ -157,11 +194,32 @@ mod tests {
             },
         );
         let copy = Prefs::parse(&p.encode());
-        assert_eq!(copy.hotkey, 2);
+        assert_eq!(copy.hotkey, PRESETS[2]);
         assert!(copy.clips);
         assert_eq!(copy.retention, 2);
         assert!(!Prefs::parse("0\n").clips);
         assert_eq!(copy.history, p.history);
+    }
+    #[test]
+    fn shortcut_preferences_survive_upgrade_and_invalid_lines() {
+        let mut prefs = Prefs::parse("5\n!clipboard\t1\t1\n:find\t1\t8\t123\n");
+        assert_eq!(prefs.hotkey, PRESETS[5]);
+        prefs.hotkey = Chord::decode("833").unwrap();
+        prefs.bindings.insert(
+            ":find".into(),
+            Binding::parse("seek, 搜索", Some(PRESETS[1]))
+                .unwrap()
+                .into(),
+        );
+        prefs.bindings.insert(
+            "editor".into(),
+            Binding::parse("write", None).unwrap().into(),
+        );
+        let copy = Prefs::parse(&(prefs.encode() + "!bind\t:quit\t1\tSeEk\n!bind\tbad\t44\t\n"));
+        assert_eq!(copy.history, prefs.history);
+        assert_eq!(copy.bindings, prefs.bindings);
+        assert_eq!(copy.hotkey, prefs.hotkey);
+        assert!(copy.clips);
     }
     #[test]
     fn handle_paths() {
