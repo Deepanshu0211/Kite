@@ -171,9 +171,36 @@ const descriptions=[
   'Save a signature or a common reply with Ctrl+S, then Ctrl+N. Type a keyword like ;sig in Kite to paste it. You can switch to copy only.'
 ]
 
+// The link still reaches the release page if native dialogs are unavailable.
+const packages=get('packages')
+get('download-linux').addEventListener('click',event=>{
+  if(!packages.showModal||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return
+  event.preventDefault()
+  packages.showModal()
+})
+packages.addEventListener('click',event=>{
+  if(event.target!==packages)return
+  const bounds=packages.getBoundingClientRect()
+  if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)packages.close()
+})
+
 const slider=get('release')
 const metric=get('metric')
 const ticks=document.querySelector('.ticks')
+const platformButtons=document.querySelectorAll('[data-platform]')
+const percentileButtons=document.querySelectorAll('#percentiles button')
+const linuxRelease=get('linux-release')
+const samples=get('samples')
+const windowsSamples=samples.href
+const options={
+  windows:Array.from(metric.options),
+  linux:[new Option('256 entries','small'),new Option('10,000 entries','expanded'),new Option('Executable size','exe_bytes')]
+}
+const selectedMetric={windows:metric.value,linux:'small'}
+let platform='windows', percentile=0
+linuxReleases.forEach((row,i)=>linuxRelease.add(new Option('v'+row.version,String(i))))
+linuxRelease.selectedIndex=linuxReleases.length-1
+linuxRelease.disabled=linuxReleases.length===1
 const captions={
   local:['µs',r=>'Median time to rank '+r.entries+' local entries across 10,000 searches.'],
   expanded:['ms',()=> 'Median time to rank a larger catalog of 10,000 entries over 2,000 searches.'],
@@ -233,7 +260,26 @@ function showFigure(value,unit,key){
   }
   draw(start)
 }
+function updateLinux(){
+  const row=linuxReleases[linuxRelease.selectedIndex]
+  const key=metric.value
+  const size=key==='exe_bytes'
+  get('percentiles').hidden=size
+  get('binary-info').hidden=!size
+  if(size){
+    showFigure(row.exe_bytes,'KiB','linux-size')
+    get('method').textContent='Size of the unpacked Linux executable. The Debian package and portable archive contain the same binary.'
+    return
+  }
+  const small=key==='small'
+  const workload=small?'256 entries over 1,000 searches':'10,000 entries over 200 searches'
+  const stat=['Median','95th percentile','99th percentile'][percentile]
+  showFigure(row[key][percentile],small?'µs':'ms','linux-'+key)
+  get('method').textContent=stat+' for ranking '+workload+'. Synthetic data on Debian 12 under QEMU emulation.'
+  percentileButtons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===percentile)))
+}
 function updateMetric(){
+  if(platform==='linux')return updateLinux()
   const row=releases[Number(slider.value)]
   const key=metric.value
   get('version').textContent='v'+row.version
@@ -251,6 +297,23 @@ function updateMetric(){
   }
   Array.from(ticks.children).forEach((el,n)=>el.setAttribute('aria-pressed',String(n===Number(slider.value))))
 }
+platformButtons.forEach(button=>button.addEventListener('click',()=>{
+  if(platform===button.dataset.platform)return
+  selectedMetric[platform]=metric.value
+  platform=button.dataset.platform
+  platformButtons.forEach(el=>el.setAttribute('aria-pressed',String(el===button)))
+  get('windows-controls').hidden=platform!=='windows'
+  get('linux-controls').hidden=platform!=='linux'
+  metric.replaceChildren(...options[platform])
+  metric.value=selectedMetric[platform]
+  samples.href=platform==='linux'?windowsSamples.replace('benchmarks/README.md','benchmarks/linux/README.md'):windowsSamples
+  updateMetric()
+}))
+percentileButtons.forEach((button,i)=>button.addEventListener('click',()=>{
+  percentile=i
+  updateMetric()
+}))
+linuxRelease.addEventListener('change',updateMetric)
 slider.max=String(releases.length-1)
 slider.value=slider.max
 releases.forEach((row,n)=>{

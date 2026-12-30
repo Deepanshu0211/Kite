@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kite — A fast keyboard launcher for Windows</title>
-<meta name="description" content="Tap Windows to launch apps, search files and run commands. Give any app a hotkey or alias. Try Kite in your browser or download the portable Windows 11 launcher.">
+<title>Kite — A fast keyboard launcher for Windows and Linux</title>
+<meta name="description" content="Launch apps, run commands and reuse text from your keyboard. Try Kite in your browser, explore benchmarks and download Windows 11 or the Linux preview.">
 <meta name="theme-color" content="#ff664d">
 <meta property="og:title" content="Kite — Your PC. One key.">
-<meta property="og:description" content="Tap Windows to open Kite. Keep Win+E. Try the interactive demo and download the native Rust launcher.">
+<meta property="og:description" content="Try the interactive demo and download the native Rust launcher for Windows 11 or the Linux preview.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://deepanshu0211.github.io/Kite/share.png">
-<meta property="og:image:alt" content="Kite, a Windows launcher. Your PC. One key.">
+<meta property="og:image:alt" content="Kite, a keyboard launcher for Windows and Linux. Your PC. One key.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://deepanshu0211.github.io/Kite/">
 <script type="application/ld+json">
@@ -31,11 +31,19 @@
 <link rel="icon" href="kite.svg">
 <link rel="preload" as="font" href="fonts/jost.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="key.webp">
-<link rel="stylesheet" href="kite.css">
-<script src="performance.js" defer></script>
-<script src="try.js" defer></script>
+<link rel="stylesheet" href="kite.css?v=2">
+<script src="performance.js?v=2" defer></script>
+<script src="try.js?v=2" defer></script>
 </head>
 <body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">
+  <symbol id="win-icon" viewBox="0 0 20 20"><path fill="currentColor" d="M0 0H9V9H0ZM11 0H20V9H11ZM0 11H9V20H0ZM11 11H20V20H11Z"/></symbol>
+  <symbol id="linux-icon" viewBox="0 0 24 24">
+    <path fill="currentColor" fill-rule="evenodd" d="M12 1c-3.3 0-4.8 2.4-4.8 5.7 0 4.1-4.5 6.5-4.5 11 0 1.8 1.2 3.4 3 3.4L10 22h4l4.3-.9c1.8 0 3-1.6 3-3.4 0-4.5-4.5-6.9-4.5-11C16.8 3.4 15.3 1 12 1ZM7 16.3c0-2.6 1.9-5 2.6-6.8l2.4 1.4 2.4-1.4c.7 1.8 2.6 4.2 2.6 6.8 0 2.4-2.1 4-5 4s-5-1.6-5-4Zm2.2-9.8a1.1 1.5 0 1 0 2.2 0 1.1 1.5 0 1 0-2.2 0Zm3.4 0a1.1 1.5 0 1 0 2.2 0 1.1 1.5 0 1 0-2.2 0ZM10 8.6l2-1 2 1-2 1.1Z"/>
+    <path fill="currentColor" d="M6 17 1 21l7.5 2 1.4-2.2Zm12 0 5 4-7.5 2-1.4-2.2Z"/>
+  </symbol>
+  <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v16m-7-7 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
 <header id="top">
   <a href="#top" class="brand" aria-label="Kite home"><svg aria-hidden="true" viewBox="0 0 64 64" width="40" height="40" fill="currentColor"><path d="M2 23 61 2 39 61 26 37Z"/><path d="M26 37 22 50 35 43Z"/><path d="M26 37 58 5 20 33Z" fill="var(--salmon)"/></svg>Kite</a>
   <nav aria-label="Main">
@@ -49,9 +57,21 @@
   <section class="hero">
     <h1><span><b>Your PC.</b></span><span><b>One key.</b></span></h1>
     <div class="pitch">
-      <p>Kite is a fast launcher for Windows 11. Tap the Windows key to open apps, find files and switch windows. Kite learns which apps you open most.</p>
-      <a class="button" href="https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M0 0H9V9H0ZM11 0H20V9H11ZM0 11H9V20H0ZM11 11H20V20H11Z"/></svg> Download for Windows <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v16m-7-7 7 7 7-7"/></svg></a>
-      <a href="https://github.com/Deepanshu0211/Kite/releases/latest" class="minor">v0.5.1 · 705 KiB · x64 · Unsigned EXE</a>
+      <p>Kite is a fast keyboard launcher for Windows and Linux. Open apps, run commands and reuse text. The apps you use most appear first.</p>
+      <div class="downloads" id="downloads">
+        <div>
+          <a class="button" href="https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe" aria-label="Download for Windows 11, unsigned x64 EXE">
+            <svg aria-hidden="true"><use href="#win-icon"/></svg>Windows<svg aria-hidden="true"><use href="#download-icon"/></svg>
+          </a>
+          <a href="https://github.com/Deepanshu0211/Kite/releases/latest" class="minor">v0.5.1 · 705 KiB</a>
+        </div>
+        <div>
+          <a class="button linux" id="download-linux" href="https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.1-linux.1" aria-label="Download for Linux, x86-64 preview" aria-haspopup="dialog" aria-controls="packages">
+            <svg aria-hidden="true"><use href="#linux-icon"/></svg>Linux<svg aria-hidden="true"><use href="#download-icon"/></svg>
+          </a>
+          <a class="minor" href="https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.1-linux.1">Preview 1 · x86-64</a>
+        </div>
+      </div>
     </div>
     <a class="object" href="#demo" aria-label="Press the Windows key to try the interactive demo">
       <svg class="trail" viewBox="0 0 680 690" aria-hidden="true">
@@ -63,6 +83,18 @@
       <img fetchpriority="high" width="1254" height="1254" src="key.webp" alt="A floating Windows key and a translucent mechanical switch">
     </a>
   </section>
+  <dialog id="packages" aria-labelledby="package-title" aria-describedby="package-note">
+    <form method="dialog"><button aria-label="Close downloads">×</button></form>
+    <h2 id="package-title">Kite for Linux</h2>
+    <p id="package-note">Preview 1 · x86-64 · GTK 4.8+</p>
+    <a class="package" href="https://github.com/Deepanshu0211/Kite/releases/download/v0.5.1-linux.1/kite-linux-amd64.deb">
+      <span>Debian package<small>Debian 12 · .deb</small></span><svg aria-hidden="true"><use href="#download-icon"/></svg>
+    </a>
+    <a class="package" href="https://github.com/Deepanshu0211/Kite/releases/download/v0.5.1-linux.1/kite-linux-x86_64.tar.gz">
+      <span>Portable archive<small>Linux x86-64 · .tar.gz</small></span><svg aria-hidden="true"><use href="#download-icon"/></svg>
+    </a>
+    <a class="minor" href="https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.1-linux.1">Installation and checksums ↗</a>
+  </dialog>
   <section class="play" id="demo">
     <div class="instructions">
       <h2>Give it a spin.</h2>
@@ -111,7 +143,13 @@
   <section id="speed" class="speed">
     <div class="speed-top">
       <h2>How fast is Kite?</h2>
-      <label>Compare <select id="metric">
+      <div class="platforms" role="group" aria-label="Benchmark platform" data-ui>
+        <button aria-pressed="true" data-platform="windows"><svg aria-hidden="true"><use href="#win-icon"/></svg>Windows</button>
+        <button aria-pressed="false" data-platform="linux"><svg aria-hidden="true"><use href="#linux-icon"/></svg>Linux</button>
+      </div>
+    </div>
+    <div class="controls">
+      <label class="compare">Metric <select id="metric">
         <option value="local">Local search</option>
         <option value="expanded">10,000 entries</option>
         <option value="indexed">File search</option>
@@ -126,20 +164,29 @@
         <option value="command">File shortcut</option>
         <option value="validation">Check for changes</option>
         <option value="discovery">Full app scan</option>
-        <option value="exe_bytes">Download size</option>
+        <option value="exe_bytes">Executable size</option>
         <option value="private_bytes">Private memory</option>
         <option value="working_set_bytes">Working set</option>
       </select></label>
-    </div>
-    <div class="slider" data-ui>
-      <label for="release">Release <output id="version">v0.5.1</output></label>
-      <input type="range" id="release" min="0" max="4" step="1" value="4">
-      <div class="ticks"></div>
+      <div class="slider" id="windows-controls" data-ui>
+        <label for="release">Release <output id="version">v0.5.1</output></label>
+        <input type="range" id="release" min="0" max="4" step="1" value="4">
+        <div class="ticks"></div>
+      </div>
+      <div class="slider" id="linux-controls" data-ui hidden>
+        <div class="build"><label for="linux-release">Linux preview</label><select id="linux-release" aria-label="Linux release"></select></div>
+        <div id="percentiles" role="group" aria-label="Ranking percentile">
+          <button aria-pressed="true">Median</button>
+          <button aria-pressed="false">p95</button>
+          <button aria-pressed="false">p99</button>
+        </div>
+        <p id="binary-info" hidden>Linux x86-64 · GTK libraries installed separately</p>
+      </div>
     </div>
     <div class="result">
       <span id="figure" aria-hidden="true"><span id="digits"></span><small id="unit"></small></span>
-      <output id="measurement" class="visually-hidden" aria-live="polite" aria-atomic="true" for="metric release"></output>
-      <div><p id="method"></p><a href="https://github.com/Deepanshu0211/Kite/blob/main/benchmarks/README.md">All metrics and raw samples ↗</a></div>
+      <output id="measurement" class="visually-hidden" aria-live="polite" aria-atomic="true" for="metric release linux-release"></output>
+      <div><p id="method"></p><a id="samples" href="https://github.com/Deepanshu0211/Kite/blob/main/benchmarks/README.md">View raw samples ↗</a></div>
     </div>
   </section>
   <section id="faq" class="faq">
@@ -150,13 +197,13 @@
     <div><h3>What happens to Start?</h3><p>Tap Windows to open Kite. Win+E still opens Explorer, and Ctrl+Esc opens Start. Change the launcher key in Settings or quit Kite to restore the default behavior.</p></div>
     <div><h3>What does Kite remember?</h3><p>Kite counts apps you launch through it. Pins come first, then the most opened apps. Turn off Learn from launches in Search settings to stop learning. Clipboard history is opt-in and clears on quit. Snippets are saved locally in plain text.</p></div>
     <div><h3>Can it replace Raycast?</h3><p>For launching apps, finding files, switching windows and reusing text, yes. If you rely on extensions or window layouts, check the <a href="https://github.com/Deepanshu0211/Kite/blob/main/ROADMAP.md">roadmap ↗</a> first.</p></div>
-    <div><h3>Does it run on Linux?</h3><p>Try the <a href="https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.1-linux.1">Linux preview ↗</a> for x86-64. It includes app search, pins, aliases, quicklinks and snippets. Choose a shortcut in your desktop settings. The benchmarks above cover Windows.</p></div>
-    <div><h3>How do I install it?</h3><p>Check the unsigned download against the <a href="https://github.com/Deepanshu0211/Kite/releases/latest">release checksum ↗</a>. Put Kite.exe in a permanent folder and run it. To remove it, turn off Start at sign-in, quit from the tray and delete the executable. Preferences live in %LOCALAPPDATA%\Kite.</p></div>
+    <div><h3>How do I install it on Linux?</h3><p>Choose the Debian package or extract the portable archive. The x86-64 preview needs GTK 4.8 or later. Set a shortcut for Kite in your desktop settings. See the <a href="https://github.com/Deepanshu0211/Kite/blob/main/linux/README.md">Linux guide ↗</a> for requirements and feature support.</p></div>
+    <div><h3>How do I install it on Windows?</h3><p>Check the unsigned download against the <a href="https://github.com/Deepanshu0211/Kite/releases/latest">release checksum ↗</a>. Put Kite.exe in a permanent folder and run it. To remove it, turn off Start at sign-in, quit from the tray and delete the executable. Preferences live in %LOCALAPPDATA%\Kite.</p></div>
   </section>
 </main>
 <footer>
   <div class="endrow"><a class="brand" href="#top"><svg aria-hidden="true" viewBox="0 0 64 64" width="40" height="40" fill="currentColor"><path d="M2 23 61 2 39 61 26 37Z"/><path d="M26 37 22 50 35 43Z"/><path d="M26 37 58 5 20 33Z" fill="var(--salmon)"/></svg>Kite</a><a href="#top">Back to top ↑</a></div>
-  <a class="endcta" href="https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe">Get Kite <span>↘</span></a>
+  <a class="endcta" href="#downloads">Get Kite <span>↗</span></a>
   <div class="endrow"><span>Built in Rust by <a href="https://github.com/Deepanshu0211">Deepanshu</a></span><nav aria-label="More"><a href="https://github.com/Deepanshu0211/Kite/issues">Report a bug</a><a href="https://github.com/Deepanshu0211/Kite">GitHub ↗</a><button id="share">Share Kite</button></nav></div>
 </footer>
 </body>
