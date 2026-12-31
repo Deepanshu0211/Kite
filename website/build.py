@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import quote
 import argparse
 import json
+import struct
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -96,7 +97,7 @@ def metadata(page):
                       "name": "Find a budget file, switch to meeting notes and paste a saved reply",
                       "description": "Three tasks in Kite for Windows, illustrated with sample data.",
                       "thumbnailUrl": BASE + "walkthrough.webp?v=3",
-                      "uploadDate": "2026-12-31", "duration": "PT15S",
+                      "uploadDate": "2026-12-31T06:42:09Z", "duration": "PT15S",
                       "contentUrl": BASE + "Kite-demo.mp4?v=3",
                       "isPartOf": {"@id": web["@id"]}})
     schema = json.dumps({"@context": "https://schema.org", "@graph": graph},
@@ -127,6 +128,12 @@ def metadata(page):
 
 def guide(page):
     content = (HERE / (page.slug + ".html")).read_text(encoding="utf-8").strip()
+    # Reserve the screenshot's native aspect ratio so the guide doesn't jump on load.
+    with (DOCS / page.image).open("rb") as shot:
+        header = shot.read(24)
+        if header[:8] != b"\x89PNG\r\n\x1a\n":
+            raise ValueError(f"Expected PNG screenshot: {page.image}")
+        width, height = struct.unpack(">II", header[16:24])
     links = "".join(f'<a href="../{p.slug}/">{escape(p.heading)} →</a>' for p in GUIDES if p != page)
     action = PREVIEW if page.slug == "linux" else REPO + "/releases/latest"
     label = "Get Linux preview" if page.slug == "linux" else "Get Kite for Windows"
@@ -158,7 +165,7 @@ def guide(page):
         <a href="../?try={quote(page.query)}#demo">Try the demo ↗</a>
       </div>
     </div>
-    <figure><img src="../{page.image}" alt="{escape(page.alt)}" fetchpriority="high"></figure>
+    <figure><img src="../{page.image}" alt="{escape(page.alt)}" width="{width}" height="{height}" fetchpriority="high"></figure>
   </section>
   <article>
 {content}
