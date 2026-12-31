@@ -3,37 +3,91 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kite — A fast keyboard launcher for Windows and Linux</title>
-<meta name="description" content="Launch apps, run commands and reuse text from your keyboard. Try Kite in your browser, explore benchmarks and download Windows 11 or the Linux preview.">
-<meta name="theme-color" content="#ff664d">
-<meta property="og:title" content="Kite — Your PC. One key.">
-<meta property="og:description" content="Try the interactive demo and download the native Rust launcher for Windows 11 or the Linux preview.">
+<title>Kite – Fast App Launcher for Windows 11 and Linux</title>
+<meta name="description" content="Find files, switch windows and paste saved replies with Kite, a free keyboard launcher for Windows 11. Try the browser demo or get the Linux preview.">
+<meta name="robots" content="max-image-preview:large,max-video-preview:-1">
+<meta name="theme-color" content="#ff674e">
+<link rel="canonical" href="https://kiteweb.xyz/">
+<meta property="og:site_name" content="Kite">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://deepanshu0211.github.io/Kite/share.png">
-<meta property="og:image:alt" content="Kite, a keyboard launcher for Windows and Linux. Your PC. One key.">
+<meta property="og:url" content="https://kiteweb.xyz/">
+<meta property="og:title" content="Kite – Fast App Launcher for Windows 11 and Linux">
+<meta property="og:description" content="Find files, switch windows and paste saved replies with Kite, a free keyboard launcher for Windows 11. Try the browser demo or get the Linux preview.">
+<meta property="og:image" content="https://kiteweb.xyz/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kite keyboard launcher for Windows and Linux">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://deepanshu0211.github.io/Kite/">
+<meta name="twitter:title" content="Kite – Fast App Launcher for Windows 11 and Linux">
+<meta name="twitter:description" content="Find files, switch windows and paste saved replies with Kite, a free keyboard launcher for Windows 11. Try the browser demo or get the Linux preview.">
+<meta name="twitter:image" content="https://kiteweb.xyz/share.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "Kite",
-  "applicationCategory": "UtilitiesApplication",
-  "operatingSystem": "Windows 11 x64",
-  "softwareVersion": "0.5.1",
-  "fileSize": "705 KiB",
-  "url": "https://deepanshu0211.github.io/Kite/",
-  "downloadUrl": "https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe",
-  "screenshot": "https://deepanshu0211.github.io/Kite/settings.png",
-  "description": "A native Rust launcher for Windows with window switching, quicklinks, snippets, shortcuts and indexed file search."
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://kiteweb.xyz/#website",
+      "name": "Kite",
+      "url": "https://kiteweb.xyz/",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://kiteweb.xyz/#page",
+      "url": "https://kiteweb.xyz/",
+      "name": "Kite – Fast App Launcher for Windows 11 and Linux",
+      "description": "Find files, switch windows and paste saved replies with Kite, a free keyboard launcher for Windows 11. Try the browser demo or get the Linux preview.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://kiteweb.xyz/#website"
+      },
+      "mainEntity": {
+        "@id": "https://kiteweb.xyz/#app"
+      }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://kiteweb.xyz/#app",
+      "name": "Kite",
+      "url": "https://kiteweb.xyz/",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Windows 11 x64",
+      "softwareVersion": "0.5.1",
+      "description": "Find files, switch windows and paste saved replies with Kite, a free keyboard launcher for Windows 11. Try the browser demo or get the Linux preview.",
+      "isAccessibleForFree": true,
+      "sameAs": "https://github.com/Deepanshu0211/Kite",
+      "offers": {
+        "@type": "Offer",
+        "price": 0,
+        "priceCurrency": "USD"
+      },
+      "screenshot": "https://kiteweb.xyz/settings.png",
+      "downloadUrl": "https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe",
+      "fileSize": "705 KiB"
+    },
+    {
+      "@type": "VideoObject",
+      "@id": "https://kiteweb.xyz/#tour",
+      "name": "Find a budget file, switch to meeting notes and paste a saved reply",
+      "description": "Three tasks in Kite for Windows, illustrated with sample data.",
+      "thumbnailUrl": "https://kiteweb.xyz/walkthrough.webp?v=3",
+      "uploadDate": "2026-12-31",
+      "duration": "PT15S",
+      "contentUrl": "https://kiteweb.xyz/Kite-demo.mp4?v=3",
+      "isPartOf": {
+        "@id": "https://kiteweb.xyz/#page"
+      }
+    }
+  ]
 }
 </script>
 <link rel="icon" href="kite.svg">
 <link rel="preload" as="font" href="fonts/jost.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="key.webp">
-<link rel="stylesheet" href="kite.css?v=2">
+<link rel="stylesheet" href="kite.css?v=3">
 <script src="performance.js?v=2" defer></script>
-<script src="try.js?v=2" defer></script>
+<script src="try.js?v=3" defer></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">
@@ -50,6 +104,7 @@
     <a href="#demo">Try Kite</a>
     <a href="#keys">Features</a>
     <a href="#speed">Benchmarks</a>
+    <a href="#guides">Guides</a>
   </nav>
   <a class="git" href="https://github.com/Deepanshu0211/Kite"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 15 8.5 22 9.5 17 14.5 18.3 22 12 18 5.7 22 7 14.5 2 9.5 9 8.5Z"/></svg> Star on GitHub</a>
 </header>
@@ -57,7 +112,7 @@
   <section class="hero">
     <h1><span><b>Your PC.</b></span><span><b>One key.</b></span></h1>
     <div class="pitch">
-      <p>Kite is a fast keyboard launcher for Windows and Linux. Open apps, run commands and reuse text. The apps you use most appear first.</p>
+      <p>Kite is a fast app launcher for Windows 11. Find a file, switch to your notes and paste a saved reply. Also available in preview for Linux.</p>
       <div class="downloads" id="downloads">
         <div>
           <a class="button" href="https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe" aria-label="Download for Windows 11, unsigned x64 EXE">
@@ -97,13 +152,14 @@
   </dialog>
   <section class="play" id="demo">
     <div class="instructions">
-      <h2>Give it a spin.</h2>
-      <p>Type in the launcher or try a shortcut. Use the arrow keys and Enter to explore the sample data.</p>
+      <h2>Try Kite.</h2>
+      <p>Pick a task or type in the launcher. Press Enter or tap a result to see what happens.</p>
       <div class="examples">
-        <button aria-label="gh rust, Search GitHub" data-query="gh rust"><kbd>gh rust</kbd><span>Search GitHub</span></button>
-        <button aria-label="windows, Switch windows" data-query="windows"><kbd>windows</kbd><span>Switch windows</span></button>
-        <button aria-label=";sig, Paste a signature" data-query=";sig"><kbd>;sig</kbd><span>Paste a signature</span></button>
-        <button aria-label="42*8, Calculate" data-query="42*8"><kbd>42*8</kbd><span>Calculate</span></button>
+        <button data-query="budget" data-view="Search Files"><kbd>budget</kbd><span>Find a spreadsheet</span></button>
+        <button data-query="notes" data-view="Switch Windows"><kbd>notes</kbd><span>Switch to meeting notes</span></button>
+        <button data-query=";thanks"><kbd>;thanks</kbd><span>Paste a saved reply</span></button>
+        <button data-query="gh rust"><kbd>gh rust</kbd><span>Search GitHub</span></button>
+        <button data-query="42*8"><kbd>42*8</kbd><span>Calculate a total</span></button>
       </div>
       <p class="small">The demo runs in your browser. It can’t see your files or clipboard.</p>
     </div>
@@ -191,14 +247,25 @@
   </section>
   <section id="faq" class="faq">
     <div id="tour">
-      <h2>Before you fly.</h2>
-      <video controls muted playsinline preload="none" poster="walkthrough.webp" width="1280" height="720" aria-label="20-second silent walkthrough of Kite shortcuts with sample data" src="Kite-demo.mp4"></video>
+      <h2>See Kite in action.</h2>
+      <video controls muted playsinline preload="none" poster="walkthrough.webp?v=3" width="1280" height="720" aria-label="Find a spreadsheet, switch to meeting notes and paste a saved reply in Kite. Silent demo with sample data." src="Kite-demo.mp4?v=3"></video>
     </div>
-    <div><h3>What happens to Start?</h3><p>Tap Windows to open Kite. Win+E still opens Explorer, and Ctrl+Esc opens Start. Change the launcher key in Settings or quit Kite to restore the default behavior.</p></div>
+    <div><h3>How do I open Kite?</h3><p>On Windows, tap the Windows key and start typing. Press Ctrl+Esc for Start. You can change the launcher key in Settings. On Linux, assign a keyboard shortcut in your desktop settings.</p></div>
     <div><h3>What does Kite remember?</h3><p>Kite counts apps you launch through it. Pins come first, then the most opened apps. Turn off Learn from launches in Search settings to stop learning. Clipboard history is opt-in and clears on quit. Snippets are saved locally in plain text.</p></div>
-    <div><h3>Can it replace Raycast?</h3><p>For launching apps, finding files, switching windows and reusing text, yes. If you rely on extensions or window layouts, check the <a href="https://github.com/Deepanshu0211/Kite/blob/main/ROADMAP.md">roadmap ↗</a> first.</p></div>
-    <div><h3>How do I install it on Linux?</h3><p>Choose the Debian package or extract the portable archive. The x86-64 preview needs GTK 4.8 or later. Set a shortcut for Kite in your desktop settings. See the <a href="https://github.com/Deepanshu0211/Kite/blob/main/linux/README.md">Linux guide ↗</a> for requirements and feature support.</p></div>
+    <div><h3>Can Kite replace Raycast?</h3><p>On Windows, Kite can launch apps, find files, switch windows and reuse text. It has no extension store or saved window layouts. <a href="raycast-alternative/">Check which tasks carry over →</a></p></div>
+    <div><h3>Why use Kite if I have AutoHotkey or PowerToys?</h3><p>If a remap solves your problem, keep it. Kite puts files, open windows and saved replies in one search box. Type part of a name when you forget a shortcut. The free Windows app fits in a single 705 KiB executable. <a href="windows/">Try a Windows workflow →</a></p></div>
+    <div><h3>How do I install it on Linux?</h3><p>Choose the Debian package or extract the portable archive. The x86-64 preview needs GTK 4.8 or later. The <a href="linux/">Linux installation guide</a> covers dependencies, keyboard shortcuts and preview limits.</p></div>
     <div><h3>How do I install it on Windows?</h3><p>Check the unsigned download against the <a href="https://github.com/Deepanshu0211/Kite/releases/latest">release checksum ↗</a>. Put Kite.exe in a permanent folder and run it. To remove it, turn off Start at sign-in, quit from the tray and delete the executable. Preferences live in %LOCALAPPDATA%\Kite.</p></div>
+  </section>
+  <section id="guides" class="guides">
+    <h2>Kite guides.</h2>
+    <nav aria-label="Kite guides">
+      <a href="windows/">Set up the Windows launcher <span>↗</span></a>
+      <a href="linux/">Install Kite on Linux <span>↗</span></a>
+      <a href="file-search/">Find a file by name <span>↗</span></a>
+      <a href="snippets/">Paste saved replies <span>↗</span></a>
+      <a href="raycast-alternative/">Switch from Raycast on Windows <span>↗</span></a>
+    </nav>
   </section>
 </main>
 <footer>

@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://deepanshu0211.github.io/Kite/</loc></url>
+  <url><loc>https://kiteweb.xyz/</loc></url>
+  <url><loc>https://kiteweb.xyz/windows/</loc></url>
+  <url><loc>https://kiteweb.xyz/linux/</loc></url>
+  <url><loc>https://kiteweb.xyz/file-search/</loc></url>
+  <url><loc>https://kiteweb.xyz/snippets/</loc></url>
+  <url><loc>https://kiteweb.xyz/raycast-alternative/</loc></url>
 </urlset>

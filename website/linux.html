@@ -1,0 +1,18 @@
+<h2>Check your desktop</h2>
+<p>Kite for Linux is a free x86-64 preview. You need a graphical desktop with session D-Bus, GTK 4.8+, GLib 2.74+ and glibc 2.34+. The preview was tested under X11 in a Debian 12 virtual machine. Wayland focus and positioning still need testing on real desktops.</p>
+<h2>Install the Debian package</h2>
+<p>Get <a href="https://github.com/Deepanshu0211/Kite/releases/download/v0.5.1-linux.1/kite-linux-amd64.deb">kite-linux-amd64.deb</a> and <a href="https://github.com/Deepanshu0211/Kite/releases/download/v0.5.1-linux.1/SHA256SUMS.txt">SHA256SUMS.txt</a> from preview 1. The package is unsigned. Check the file from its download directory before installing.</p>
+<pre><code>sha256sum --check --ignore-missing SHA256SUMS.txt</code></pre>
+<p>Confirm that the output shows <strong>OK</strong> for the Debian package. Then install and run it.</p>
+<pre><code>sudo apt install ./kite-linux-amd64.deb
+kite</code></pre>
+<h2>Prefer the portable build?</h2>
+<p>Download the <a href="https://github.com/Deepanshu0211/Kite/releases/download/v0.5.1-linux.1/kite-linux-x86_64.tar.gz">x86-64 archive</a>. Use the same checksum step and confirm that the archive passes. Extract it into a new folder, keeping the bundled files together.</p>
+<pre><code>mkdir kite-preview
+tar -xzf kite-linux-x86_64.tar.gz -C kite-preview
+./kite-preview/kite</code></pre>
+<h2>Choose a keyboard shortcut</h2>
+<p>In your desktop’s keyboard settings, add a custom shortcut such as <kbd>Ctrl+Alt+Space</kbd>. Set the command to <code>/usr/bin/kite</code> for Debian or the absolute path to the portable executable. Running the command again toggles the existing launcher.</p>
+<p>Type <strong>gh rust</strong> to search GitHub. Use <kbd>Ctrl+P</kbd> on an app to pin it, or <kbd>Ctrl+E</kbd> to create an alias. Snippets copy to the clipboard. Paste them with <kbd>Ctrl+V</kbd>.</p>
+<h2>What’s in the preview?</h2>
+<p>App search, quicklinks, snippets and the calculator work today. Global file search, clipboard history, window switching and direct per-app hotkeys are currently Windows features. See the <a href="https://github.com/Deepanshu0211/Kite/tree/main/benchmarks/linux">Linux tests and measurements</a> for details of the test environment.</p>

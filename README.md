@@ -1,16 +1,16 @@
 # Kite
 
-**Tap Windows. Type a few letters. Press Enter.**
+**Find the budget spreadsheet, jump back to your notes and paste a saved reply.**
 
 Kite is a native Rust launcher for Windows 11. It is a lightweight **replacement for Raycast, Flow Launcher, PowerToys Run and Command Palette** for everyday keyboard tasks. Launch apps, switch windows, search files, run commands and reuse text.
 
-**[Download Kite.exe for Windows x64](https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe)** · **[Try the interactive demo](https://deepanshu0211.github.io/Kite/)** · [Release notes](https://github.com/Deepanshu0211/Kite/releases/latest) · [Benchmarks](benchmarks/README.md) · [Feature gaps](ROADMAP.md)
+**[Download Kite.exe for Windows x64](https://github.com/Deepanshu0211/Kite/releases/latest/download/Kite.exe)** · **[Try the interactive demo](https://kiteweb.xyz/)** · [Release notes](https://github.com/Deepanshu0211/Kite/releases/latest) · [Benchmarks](benchmarks/README.md) · [Feature gaps](ROADMAP.md)
 
 **v0.5.1** · 705 KiB · Portable Windows x64 executable · No account required
 
 **[Try the Linux x86-64 preview](https://github.com/Deepanshu0211/Kite/releases/tag/v0.5.1-linux.1)** · [Install and configure](linux/README.md) · [Linux test results](benchmarks/linux/README.md)
 
-[![Kite showing indexed files, sample clipboard history and global shortcut recording](docs/demo.gif)](https://deepanshu0211.github.io/Kite/#demo)
+[![Kite showing indexed files, sample clipboard history and global shortcut recording](docs/demo.gif)](https://kiteweb.xyz/#demo)
 
 **New in 0.5.1** · Open Kite with an empty search to see pins first, followed by the apps you launch most through Kite. The more recently opened app wins a tie. Search is faster and automatic refreshes can skip rebuilding an unchanged catalog.
 
@@ -48,7 +48,7 @@ Press **Ctrl+W** to switch windows, type `gh rust` to search GitHub or use **Ctr
 2. Run it once. Type `vsc` to find Visual Studio Code, `display` to open Display Settings, or `sqrt(81) + 200 * 15%` to get **39**.
 3. Press **Enter** to open the selection or copy a result. Press **Esc** to dismiss Kite.
 
-Tap **Windows** by itself to toggle Kite. Hold Windows and press another key for the usual shortcuts such as **Win+E**. **Ctrl+Esc** opens Start. If another launcher already remaps Windows, choose a different hotkey in one of them.
+Tap **Windows** to toggle Kite. **Ctrl+Esc** opens Start. If another launcher already remaps Windows, choose a different hotkey in one of them.
 
 ## How fast is it?
 

@@ -12,7 +12,7 @@ Next priorities for Linux are native Wayland and hardware testing, indexed files
 - [x] **Faster search** for apps, aliases, clipboard entries and indexed files.
 - [x] **Background refresh** skips Windows app enumeration when the cached catalog is recent and the change check succeeds. Manual refresh always scans.
 
-[Release comparison and remaining performance gaps](benchmarks/README.md#comparing-051-with-040) · [Interactive benchmarks](https://deepanshu0211.github.io/Kite/#speed)
+[Release comparison and remaining performance gaps](benchmarks/README.md#comparing-051-with-040) · [Interactive benchmarks](https://kiteweb.xyz/#speed)
 
 ## Delivered in 0.5.0
 

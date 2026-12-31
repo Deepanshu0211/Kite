@@ -82,7 +82,11 @@ kbd{font-family:inherit;display:inline-block;font-size:.94em;font-weight:600;bac
 #rows p{text-align:center;padding-top:6em}
 .option{min-height:2.9em;padding:.52em .68em;cursor:pointer;border-radius:.48em}
 .option[aria-selected=true]{background:#303033}
-.option span,#status{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.option span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.palette,.instructions{min-width:0}
+.palette{width:100%}
+.status .enter{flex:none}
 .option small{color:#bdbdc4}
 .status{margin-top:1em;padding:.64em .65em .35em}
 .status img{width:1.65em;height:auto}
@@ -143,6 +147,13 @@ footer{padding-block:3em;min-height:75svh;display:flex;flex-direction:column;jus
 .endcta{display:flex;align-items:center;justify-content:space-between;gap:.2em;width:100%;font-size:min(19.5vw,350px);letter-spacing:-.031em;font-weight:750;line-height:1.05;padding-block:.38em}
 .endcta span{transition:transform .25s}
 .endcta:hover span{transform:translateY(.04em)}
+.guides{background:var(--peach);display:grid;grid-template-columns:1fr 1.12fr;gap:4vw;padding-block:clamp(65px,7vw,130px)}
+.guides h2{font-size:clamp(48px,6.6vw,116px)}
+.guides nav{display:block}
+.guides a{display:flex;align-items:center;justify-content:space-between;gap:1em;border-top:1px solid #17161480;padding:.83em 0;font-size:var(--lead);font-weight:545;letter-spacing:-.027em;line-height:1.25}
+.guides a:last-child{border-bottom:1px solid #17161480}
+.guides a span{transition:transform .22s var(--ease)}
+.guides a:hover span{transform:translate(.1em,-.1em)}
 @media(max-width:1000px){
  .hero{min-height:0;padding-block:9vw}
  .pitch p{max-width:46vw;font-size:20px}
@@ -175,10 +186,12 @@ footer{padding-block:3em;min-height:75svh;display:flex;flex-direction:column;jus
  .object .trail{left:-3%}
  .play,.gallery,.faq div{display:flex;flex-direction:column;align-items:stretch}
  .play{min-height:0;gap:2em}
- .examples{display:flex;flex-wrap:wrap;gap:10px;margin:1.3em 0}
- .examples button{margin:0}
- .examples button span{display:none}
- .examples kbd{font-size:16px;min-width:0;padding:.36em .68em}
+ .examples{display:grid;gap:8px;margin:1.3em 0}
+ .examples button{margin:0;gap:12px;font-size:16px;text-align:left}
+ .examples kbd{font-size:15px;min-width:5em;padding:.36em .58em}
+ .guides{display:block}
+ .guides h2{margin-bottom:.65em}
+ .guides a{font-size:20px;gap:.5em}
  .instructions p,.copy p{max-width:38ch;margin-top:1em}
  .bar{gap:.46em;padding:.55em .2em 1em}
  .bar input{font-size:16px}

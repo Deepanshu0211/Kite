@@ -26,7 +26,7 @@ const catalog=[
 ]
 const files=['Project notes.md','Project archive','Project budget.xlsx','Project brief.pdf','Project timeline.csv'].map(name=>[name,name==='Project archive'?'Folder':'File',name==='Project archive'?'folder':'file',''])
 const clips=['Kite release checklist','Design review on Thursday','cargo build --release','Confirm the keyboard shortcuts'].map(name=>[name,'Text','clip',''])
-const windowsList=['Kite - Visual Studio Code','Release checklist - Notepad','Documents - File Explorer','Rust documentation - Microsoft Edge'].map(name=>[name,'Window','app',''])
+const windowsList=['Kite - Visual Studio Code','Meeting notes - Notepad','Documents - File Explorer','Rust documentation - Microsoft Edge'].map(name=>[name,'Window','app',''])
 const links=[['GitHub','gh','search','gh'],['YouTube','yt','search','yt'],['Google Maps','maps','search','maps']]
 const snippets=[['Email signature',';sig','clip',';sig'],['Meeting follow-up',';thanks','clip',';thanks']]
 const views=new Map([['Search Files',files],['Clipboard History',clips],['Switch Windows',windowsList],['Quicklinks',links],['Search Snippets',snippets]])
@@ -65,7 +65,7 @@ function open(i){
     search('')
     statusLine.textContent='Would open '+name
   }else if(kind.startsWith(';')){
-    statusLine.textContent='Would paste '+(kind===';sig'?'Thanks, Alex':'Thanks for your time today.')
+    statusLine.textContent='Would paste “'+(kind===';sig'?'Thanks, Alex':'Thanks! I’ll send the budget today.')+'”'
   }else if(kind==='Window'){
     statusLine.textContent='Would switch to '+name
   }else{
@@ -75,7 +75,7 @@ function open(i){
 }
 function render(){
   const q=field.value.toLowerCase().trim()
-  document.querySelectorAll('[data-query]').forEach(b=>b.classList.toggle('active',q===b.dataset.query))
+  document.querySelectorAll('[data-query]').forEach(b=>b.classList.toggle('active',q===b.dataset.query && data===(views.get(b.dataset.view)||catalog)))
   get('run').disabled=false
   const answer=data===catalog&&math(q)
   const quick=(data===catalog||data===links)&&links.find(([,word])=>q===word||q.startsWith(word+' '))
@@ -118,8 +118,8 @@ function render(){
   })
   select(0)
 }
-function search(value){
-  data=catalog
+function search(value,view){
+  data=views.get(view)||catalog
   field.value=value
   render()
   field.focus({preventScroll:true})
@@ -136,7 +136,7 @@ field.addEventListener('keydown',event=>{
   }
 })
 get('reset').addEventListener('click',()=>search(''))
-document.querySelectorAll('[data-query]').forEach(b=>b.addEventListener('click',()=>search(b.dataset.query)))
+document.querySelectorAll('[data-query]').forEach(b=>b.addEventListener('click',()=>search(b.dataset.query,b.dataset.view)))
 document.querySelectorAll('a[href="#demo"]').forEach(a=>a.addEventListener('click',event=>{
   event.preventDefault()
   get('demo').scrollIntoView({block:'start'})
@@ -154,6 +154,12 @@ get('share').addEventListener('click',async event=>{
     if(error.name!=='AbortError')window.prompt('Copy this link',url)
   }
 })
+const preset=new URLSearchParams(location.search).get('try')
+const example=Array.from(document.querySelectorAll('[data-query]')).find(b=>b.dataset.query===preset)
+if(example && location.hash==='#demo'){
+  data=views.get(example.dataset.view)||catalog
+  field.value=example.dataset.query
+}
 render()
 
 const shots=document.querySelectorAll('.shot')
